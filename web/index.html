@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FTCE Study Time</title>
+<meta name="claude:search" content="A gamified FTCE exam study app for phones and computers. Learners load their own study documents, set a daily practice goal split into short sessions, and earn points, streaks and badges. A spinning wheel can pick the study mode: cue cards, read aloud, practice quiz, fill the blank, speed round, strategy drill, essay sprint or error review. It can export a question deck for scroll-blocking tools and has a quick three-question mode for phone shortcuts. Similar to a Duolingo-style daily practice tracker for teacher certification.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d3b45;--p1:#134e5a;--p2:#1b6371;--ink:#f4fbf9;--mute:#a7d3cd;--sea:#7ad3c4;--coral:#ff6b4a;--sun:#ffd166;--r:18px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;padding-bottom:90px}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.05;margin:0 0 .4em;font-weight:600}
+h1{font-size:clamp(30px,6vw,46px)}h2{font-size:clamp(23px,4.5vw,32px)}h3{font-size:19px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 16px;background:var(--p2);font-weight:800}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.big{background:var(--coral);color:#fff;font-family:Fredoka,sans-serif;font-weight:600;font-size:20px;padding:12px 22px;border-radius:18px;box-shadow:0 5px 0 #b8432b}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #b8432b}
+input,select,textarea{background:var(--p1);border:2px solid var(--p2);border-radius:12px;padding:10px 12px;font-size:16px;min-height:44px;width:100%}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}.card{background:var(--p1);border-radius:var(--r);padding:18px}
+.mute{color:var(--mute)}.small{font-size:14px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid{display:grid;gap:12px}.chip{background:var(--p1);border:2px solid var(--p2);border-radius:999px;padding:6px 14px;min-height:42px;font-weight:700}
+.chip.on{background:var(--sun);color:#1b2b2e;border-color:var(--sun)}.chip:disabled{opacity:.35}
+[hidden]{display:none!important}code{overflow-wrap:anywhere;background:var(--p2);padding:0 4px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--p1)}
+header .wrap{display:flex;align-items:center;gap:8px;min-height:60px}
+.logo{font-family:Fredoka,sans-serif;font-weight:700;font-size:23px;margin-right:auto}.logo b{color:var(--sun)}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--p1);border-radius:999px;padding:6px 12px;font-weight:800;font-size:15px}
+.pill svg{width:18px;height:18px}
+</style>
+<header><div class="wrap"><div class="logo">Study<b>Time</b></div>
+<span class="pill" title="Day streak"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff6b4a" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 0 3 2 4 3 4 0-4-1-6 0-9z"/></svg><span id="hStreak">0</span><span class="small mute">days</span></span>
+<span class="pill" title="Points"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd166" d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg><span id="hPts">0</span></span>
+</div></header>
+
+<main class="wrap">
+<section id="v-today" class="view">
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:center;padding:20px 0}
+@media(max-width:640px){.hero{grid-template-columns:1fr}}
+.ring{position:relative;width:min(100%,270px);aspect-ratio:1;margin:auto}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+#ringArc{transition:stroke-dashoffset .8s}
+.ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .n{font-family:Fredoka,sans-serif;font-size:60px;font-weight:700;line-height:1}
+.dots{display:flex;gap:8px;margin:12px 0 18px}.dot{flex:1;height:14px;border-radius:7px;background:var(--p2)}.dot.on{background:var(--sea)}
+.twist{border:2px dashed var(--sun);background:transparent}.twist b{color:var(--sun)}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:120px}
+.bar{background:var(--p2);border-radius:8px 8px 4px 4px;min-height:4px}.bar.hit{background:var(--sea)}
+.bl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;text-align:center;font-size:13px;color:var(--mute);margin-top:4px}
+.acc{display:grid;gap:8px}.acc div{display:grid;grid-template-columns:6.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px}
+.acc .t{background:var(--p2);border-radius:5px;overflow:hidden;height:10px}.acc i{display:block;height:100%;background:var(--sun)}
+</style>
+<div class="hero">
+ <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="#1b6371" stroke-width="14"/><circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke="#7ad3c4" stroke-width="14" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg><div class="c"><div class="n" id="ringMin">0</div><div class="mute" id="ringOf">of 15 min today</div></div></div>
+ <div>
+  <h1 id="greet">Ready for today's practice?</h1>
+  <p class="mute" id="sessInfo"></p>
+  <div class="dots" id="dots"></div>
+  <button class="big" id="startBtn">Start session</button>
+  <p class="small mute" id="lvl"></p>
+ </div>
+</div>
+<div class="card twist" id="twist"></div>
+<p class="small mute" id="sampleNote" hidden>Using the starter set (sample questions and terms) until you add your own documents in Library.</p>
+<h3 style="margin-top:22px">Focus on</h3>
+<div class="row" id="focus"></div>
+<div class="grid" style="margin-top:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
+ <div class="card"><h3>This week, minutes</h3><div class="bars" id="bars"></div><div class="bl" id="barl"></div></div>
+ <div class="card"><h3>Accuracy by subtest</h3><div class="acc" id="acc"></div></div>
+</div>
+</section>
+
+<section id="v-pick" class="view" hidden>
+<style>
+.wheelbox{position:relative;width:min(100%,340px);margin:14px auto}
+#wheel{width:100%;display:block;transition:transform 3.2s cubic-bezier(.17,.67,.2,1)}
+.pin{position:absolute;left:50%;top:-8px;transform:translateX(-50%);border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid var(--sun);z-index:2}
+.modes{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr))}
+.mode{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px;background:var(--p1);border:2px solid transparent}
+.mode svg{width:30px;height:30px;color:var(--sea)}.mode small{color:var(--mute);font-weight:600}
+.mode.x2{border-color:var(--sun)}.mode .x2t{font-size:12px;color:var(--sun)}
+</style>
+<h2 style="margin-top:20px;text-align:center">How should we spend <span id="pickLen">5</span> minutes?</h2>
+<div class="wheelbox"><div class="pin"></div><svg id="wheel" viewBox="-100 -100 200 200" role="img" aria-label="Study mode wheel"></svg></div>
+<div class="row" style="justify-content:center"><button class="big" id="spinBtn">Spin the wheel</button><button id="mixBtn">Mix it up</button></div>
+<p class="small mute" style="text-align:center">Mix it up plays three modes in one session, switching every couple of minutes.</p>
+<h3 style="margin-top:18px">Or choose your own</h3>
+<div class="modes" id="modes"></div>
+<div class="row" style="margin-top:14px"><button id="backToday">Back</button></div>
+</section>
+
+<section id="v-run" class="view" hidden>
+<style>
+.runbar{display:flex;align-items:center;gap:10px;padding:14px 0 8px;flex-wrap:wrap}
+.runbar .t{font-family:Fredoka,sans-serif;font-size:30px;font-weight:700;margin-left:auto}
+.prog{height:10px;background:var(--p1);border-radius:5px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--sea);transition:width .5s}
+#stage{margin:16px 0}.stem{font-size:19px;font-weight:700;margin:.3em 0}
+.choices{display:grid;gap:10px;margin:14px 0}.ch{display:flex;gap:8px}
+.ch .pick{flex:1;text-align:left;background:var(--p1);border:2px solid var(--p2);font-weight:600}
+.ch .x{flex:none;width:48px;background:transparent;border:2px solid var(--p2);color:var(--mute)}
+.ch.struck .pick{opacity:.4;text-decoration:line-through}
+.ch.right .pick{border-color:var(--sea);background:#1d6e66}.ch.wrong .pick{border-color:var(--coral);background:#6a3a33}
+mark{background:var(--sun);color:#1b2b2e;border-radius:4px;padding:0 3px}
+.flip{min-height:230px;display:grid;place-content:center;text-align:center;font-size:22px;font-family:Fredoka,sans-serif;font-weight:600;background:var(--p1);border:2px solid var(--p2);border-radius:var(--r);padding:24px;width:100%}
+.flip.back{background:var(--p2);font-family:Nunito,sans-serif;font-size:18px}
+.said{background:var(--sun);color:#1b2b2e;border-radius:4px}
+.idle{background:var(--sun);color:#1b2b2e;border-radius:12px;padding:8px 12px;font-weight:800}
+.tag{display:inline-block;font-size:13px;background:var(--p2);border-radius:999px;padding:3px 10px;margin-bottom:8px;font-weight:700}
+</style>
+<div class="runbar"><span class="tag" id="runMode">Mode</span><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd166" d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg><span id="runPts">0</span></span><span class="t" id="runTime">5:00</span></div>
+<div class="prog"><i id="runProg"></i></div>
+<p class="idle" id="idle" hidden>Paused while you were away. Tap anywhere to keep going.</p>
+<div id="stage"></div>
+<div class="row"><button id="endBtn">End session</button></div>
+</section>
+
+<section id="v-lib" class="view" hidden>
+<h2 style="margin-top:20px">Your study documents</h2>
+<p class="mute">Everything in Study Time is built from what you add here. Files are read in this browser; nothing comes from the internet.</p>
+<div class="card"><h3>Add files</h3>
+ <p class="small mute">PDF, Word (.docx), text or Markdown. A CSV or JSON question bank also works (format below).</p>
+ <label class="small" for="fSub">Subtest for these files</label><select id="fSub"></select>
+ <input type="file" id="fIn" multiple accept=".pdf,.docx,.txt,.md,.csv,.json" style="margin-top:10px">
+ <p id="fMsg" class="small mute" aria-live="polite"></p>
+</div>
+<div class="card" style="margin-top:12px"><h3>Or paste text</h3>
+ <input id="pName" placeholder="Name, e.g. Reading notes ch. 2" aria-label="Document name">
+ <textarea id="pText" rows="6" style="margin-top:8px" placeholder="Paste notes or a chapter. Lines like  Term: definition  make great cue cards." aria-label="Document text"></textarea>
+ <div class="row" style="margin-top:8px"><select id="pSub" style="flex:1 1 160px" aria-label="Subtest"></select><button id="pAdd">Add text</button></div>
+</div>
+<p class="small mute" id="libNote" style="margin-top:12px"></p>
+<div id="docList" style="display:grid;gap:10px"></div>
+<div class="card" style="margin-top:12px"><h3>Export deck for blockers</h3>
+ <p class="small mute">Copies your questions as one deck for the Doom Scroll Study Chrome extension and Android app. Import it in their settings.</p>
+ <div class="row"><button id="expBtn">Copy deck</button><span class="small mute" id="expMsg" aria-live="polite"></span></div>
+ <textarea id="expOut" rows="3" style="margin-top:8px" hidden aria-label="Deck to copy"></textarea>
+</div>
+<details class="card" style="margin-top:12px"><summary><b>Question bank format and tips</b></summary>
+ <p class="small">CSV with a header row: <code>question,A,B,C,D,answer,explanation,subtest</code>. The answer column is the letter. Subtest is one of General, Essay, ELS, Reading, Math, PEd, Subject Area.</p>
+ <p class="small">JSON: an array of objects with <code>q</code>, <code>choices</code> (4 strings), <code>answer</code> (0 to 3), <code>explanation</code>, <code>subtest</code>.</p>
+ <p class="small">Better cards: write lines as <code>Term: definition</code>, or sentences like <code>Scaffolding is temporary support...</code>. Files are trimmed to about 400,000 characters each.</p>
+</details>
+</section>
+
+<section id="v-badges" class="view" hidden>
+<style>.badge{display:flex;gap:12px;align-items:center;background:var(--p1);border-radius:16px;padding:12px}.badge .m{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--p2)}.badge .m svg{width:28px;height:28px}.badge.got .m{background:var(--sun)}.badge:not(.got){opacity:.65}.num{background:var(--p1);border-radius:16px;padding:14px}.num b{display:block;font-family:Fredoka,sans-serif;font-size:32px;color:var(--sun);line-height:1.1}</style>
+<h2 style="margin-top:20px">Badges</h2><p class="mute" id="bSum"></p>
+<div class="grid" id="badges" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))"></div>
+<h3 style="margin-top:22px">Your numbers</h3><div class="grid" id="nums" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))"></div>
+</section>
+
+<section id="v-set" class="view" hidden>
+<h2 style="margin-top:20px">Settings</h2>
+<div class="card"><h3>Daily goal</h3><div class="row" id="goalChips"></div>
+ <label class="small" for="goalCustom" style="display:block;margin-top:10px">Custom minutes</label><input id="goalCustom" type="number" min="5" max="240" inputmode="numeric"></div>
+<div class="card" style="margin-top:12px"><h3>Split into sessions</h3><div class="row" id="splitChips"></div><p class="small mute" id="splitInfo"></p></div>
+<div class="card" style="margin-top:12px"><h3>Read Aloud speed</h3><input type="range" id="rate" min="0.6" max="1.6" step="0.1" aria-label="Read aloud speed" style="padding:0"><p class="small mute" id="rateV"></p></div>
+<div class="card" style="margin-top:12px"><h3>Doomscroll mode</h3>
+ <p class="small mute" id="dsInfo">Get practice breaks inside Instagram, X, YouTube Shorts and TikTok. This needs the FTCE Study phone app (Android or iPhone), which runs this same Study Time and blocks feeds when Doomscroll mode is on.</p>
+ <div class="row" id="dsRow" hidden><button id="dsSend">Send my questions now</button><span class="small mute" id="dsMsg" aria-live="polite"></span></div>
+</div>
+<div class="card" style="margin-top:12px"><h3>iPhone: practice breaks between apps</h3>
+ <p class="small mute">iPhone doesn't let apps block other apps, so this is a nudge you can skip. Add <b>#quick</b> to the end of this page's link and it opens 3 quick questions.</p>
+ <ol class="small" style="padding-left:1.2em;margin:6px 0">
+  <li>Open the Shortcuts app, tap Automation, then New Automation.</li>
+  <li>Choose App, pick Instagram, X, YouTube and TikTok, select Is Opened, and set it to Run Immediately.</li>
+  <li>Add the action Open URLs with this page's link plus <b>#quick</b>.</li>
+ </ol>
+</div>
+<div class="card" style="margin-top:12px"><h3>Back up progress</h3><p class="small mute">Progress and documents are saved in this browser on this device. Copy a backup to move them.</p>
+ <div class="row"><button id="copyBk">Copy backup</button></div>
+ <textarea id="bkIn" rows="3" style="margin-top:8px" placeholder="Paste a backup here to restore" aria-label="Backup text"></textarea>
+ <div class="row" style="margin-top:8px"><button id="restBk">Restore</button><button id="resetBtn" style="background:transparent;border:2px solid var(--coral)">Reset everything</button></div>
+ <p id="bkMsg" class="small mute" aria-live="polite"></p></div>
+</section>
+</main>
+
+<style>
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--p1);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:6;border-top:2px solid var(--p2)}
+nav button{background:transparent;border-radius:0;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--mute);min-height:62px;padding:6px 2px;font-weight:700}
+nav button.on{color:var(--sun)}nav svg{width:22px;height:22px}
+body.running nav{display:none}
+#modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:20;padding:16px}
+.mbox{background:var(--p1);border-radius:22px;padding:24px;max-width:440px;width:100%;text-align:center;border:3px solid var(--sun)}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--sun);color:#1b2b2e;font-weight:800;padding:10px 16px;border-radius:14px;z-index:30;max-width:90vw;text-align:center;box-shadow:0 6px 20px #0006}
+.plus{position:fixed;left:50%;top:45%;font-family:Fredoka,sans-serif;font-weight:700;color:var(--sun);font-size:30px;pointer-events:none;animation:up 1s forwards;z-index:30;transform:translateX(-50%)}
+@keyframes up{to{top:35%;opacity:0}}
+.conf{position:fixed;top:-12px;width:10px;height:14px;z-index:40;pointer-events:none;animation:fall 1.7s ease-in forwards}
+@keyframes fall{to{transform:translateY(108vh) rotate(720deg)}}
+</style>
+<nav id="nav"></nav>
+<div id="modal" hidden role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dkey=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h.toString(36)};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const fmt=s=>`${Math.floor(s/60)}:${pad(s%60)}`;
+const SUBS=['General','Essay','ELS','Reading','Math','PEd','Subject Area'];
+const svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1b2b2e" d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>';
+const STAR_OFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="#a7d3cd" stroke-width="2" d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>';
+
+const MODES=[
+ {id:'cards',name:'Cue Cards',short:'Cards',desc:'Flip, rate, repeat',ic:'<rect x="4" y="3" width="12" height="16" rx="2"/><path d="M8 21h11V7"/>'},
+ {id:'listen',name:'Read Aloud',short:'Listen',desc:'Hear it, then a quick check',ic:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'},
+ {id:'quiz',name:'Practice Quiz',short:'Quiz',desc:'Exam-style questions',ic:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'},
+ {id:'blank',name:'Fill the Blank',short:'Blanks',desc:'Type the missing word',ic:'<path d="M4 7h16M4 17h5M15 17h5"/><path d="M10 12h4"/>'},
+ {id:'speed',name:'Speed Round',short:'Speed',desc:'8 questions against the clock',ic:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'},
+ {id:'drill',name:'Strategy Drill',short:'Drill',desc:'Practice one test strategy',ic:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'},
+ {id:'essay',name:'Essay Sprint',short:'Essay',desc:'Plan, write, proofread',ic:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>'},
+ {id:'review',name:'Error Review',short:'Review',desc:'Fix what you missed',ic:'<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/>'}
+];
+const M=id=>MODES.find(m=>m.id===id);
+
+const STRATS=[
+ {id:'elim',name:'Process of elimination',tip:'Cross out choices you know are wrong before you pick. Each one you remove raises your odds.',cue:'Tap the X to cross out at least one choice first.',helper:'strike'},
+ {id:'predict',name:'Predict, then match',tip:'Answer the question in your head before looking at the choices, then find the closest match.',cue:'Think of your answer, then reveal the choices.',helper:'predict'},
+ {id:'keywords',name:'Watch the keywords',tip:'Words like NOT, EXCEPT, BEST and FIRST change what the question is asking.',cue:'Keywords are highlighted.',helper:'keywords'},
+ {id:'absolutes',name:'Avoid absolutes',tip:'Choices that say always, never or only are usually wrong. Hedged choices are more often right.',cue:'Absolute words are highlighted.',helper:'keywords'},
+ {id:'pace',name:'Pacing checkpoints',tip:'Know your time per question. Reading is about 1.8 minutes each, Math about 2.8, ELS about 1.3.',cue:'Watch the question clock.',helper:'pace'},
+ {id:'twopass',name:'Two-pass method',tip:'Answer what you know first. Skip the hard ones and come back later.',cue:'Use Skip if you are stuck.',helper:'skip'},
+ {id:'plug',name:'Plug it back in',tip:'Put your answer back into the sentence or equation to check that it works.',cue:'Test your choice inside the question before you tap.',helper:'none'},
+ {id:'evidence',name:'Find the evidence',tip:'A right answer can be backed up by the text. If you cannot point to the proof, do not pick it.',cue:'Name your proof before you tap.',helper:'none'}
+];
+
+const SAMPLE_TEXT=`Formative assessment is a quick check of learning during a lesson, such as an exit ticket or thumbs up.
+Summative assessment is a measure of learning at the end of a unit, such as a final test.
+Scaffolding is temporary support that a teacher removes as students gain skill.
+Differentiation means adjusting content, process or product to meet different student needs.
+An IEP is a legal plan that lists the services and accommodations for a student with a disability.
+A 504 plan is a plan that gives accommodations to a student with a disability who does not need special education services.
+Bloom's taxonomy is a framework that sorts thinking from remembering and understanding up to evaluating and creating.
+ESOL instruction means support for students who are learning English as a new language.
+Wait time is the pause a teacher gives after asking a question so more students can think of an answer.
+Process of elimination means crossing out wrong choices before you pick an answer.
+The two-pass method means answering the easy questions first and returning to the hard ones.
+A thesis statement is the one sentence in an essay that states your main position.
+A distractor is a wrong answer choice written to look correct.
+Subject-verb agreement means a singular subject takes a singular verb and a plural subject takes a plural verb.
+Parallel structure means using the same grammatical form for items in a list.
+Inference means a conclusion drawn from clues in the text rather than stated directly.
+Author's purpose is the reason an author writes, such as to inform, persuade or entertain.`;
+
+const SAMPLE_Q=[
+ {id:'s1',sub:'ELS',q:'Which sentence uses correct subject-verb agreement?',choices:['The list of supplies are on the desk.','The list of supplies is on the desk.','The lists of supplies is on the desk.','The list of supply are on the desk.'],ans:1,exp:'The subject is "list," which is singular, so the verb is "is."'},
+ {id:'s2',sub:'ELS',q:'Which word correctly completes the sentence? The new schedule will ___ every class in the school.',choices:['affect','effect','effects','affection'],ans:0,exp:'"Affect" is the verb meaning to influence. "Effect" is usually a noun.'},
+ {id:'s3',sub:'ELS',q:'Which sentence uses parallel structure?',choices:['She likes reading, writing, and to paint.','She likes reading, writing, and painting.','She likes to read, writing, and painting.','She likes read, write, and painting.'],ans:1,exp:'All three items use the same -ing form.'},
+ {id:'s4',sub:'Math',q:'A class has 12 boys and 18 girls. What fraction of the class is boys?',choices:['2/5','2/3','3/5','1/2'],ans:0,exp:'12 out of 30 students. 12/30 simplifies to 2/5.'},
+ {id:'s5',sub:'Math',q:'If 3x + 7 = 22, what is x?',choices:['3','5','7','15'],ans:1,exp:'Subtract 7 to get 3x = 15, then divide by 3.'},
+ {id:'s6',sub:'Math',q:'A rectangle is 8 cm long and 5 cm wide. What is its area?',choices:['13 sq cm','26 sq cm','40 sq cm','45 sq cm'],ans:2,exp:'Area = length x width = 8 x 5 = 40. 26 is the perimeter, a common trap.'},
+ {id:'s7',sub:'Math',q:'A $40 book is 25% off. What is the sale price?',choices:['$10','$15','$30','$35'],ans:2,exp:'25% of 40 is 10. 40 - 10 = 30. $10 is the discount, not the price.'},
+ {id:'s8',sub:'Reading',q:'An author is most likely writing to persuade when the author',choices:['lists events in time order','urges readers to take an action','describes a setting in detail','tells a story with characters'],ans:1,exp:'Persuasive writing tries to get the reader to believe or do something.'},
+ {id:'s9',sub:'Reading',q:'"The principal was adamant: no phones in class, no exceptions." In this sentence, adamant most nearly means',choices:['unsure','firm','angry','quiet'],ans:1,exp:'"No exceptions" is the context clue that shows a firm position.'},
+ {id:'s10',sub:'PEd',q:'A teacher wants to check understanding in the middle of a lesson before moving on. What is the BEST choice?',choices:['A unit test','A quick formative check, like an exit ticket or whiteboard response','The report card grade','Last year\'s state test scores'],ans:1,exp:'A formative check gives fast information during learning.'},
+ {id:'s11',sub:'PEd',q:'A student\'s IEP says the student gets extended time on tests. What should the teacher do?',choices:['Give the extended time as written in the IEP','Decide on test day whether it is needed','Give extended time only on hard tests','Ask classmates if it is fair'],ans:0,exp:'An IEP is a legal document. Accommodations must be followed as written.'},
+ {id:'s12',sub:'PEd',q:'Which action should a teacher take FIRST when a new English learner joins the class?',choices:['Find out the student\'s English proficiency level','Send the student to the office','Give the same test as everyone with no supports','Wait a month before planning'],ans:0,exp:'Start with data: knowing the proficiency level guides every support you plan.'}
+];
+
+const PROMPTS=['Describe a skill every person should learn before finishing school, and explain why it matters.','Some people say technology helps students learn; others say it distracts them. Take a position and support it.','Explain how a person you admire has shaped your goals.','Should schools require community service to graduate? Explain your position.','Describe a challenge you overcame and what it taught you.','Is it better to be a specialist in one area or to know a little about many things? Explain.'];
+
+const TWISTS=[
+ {mode:'cards',mult:2,text:'<b>Card Shark.</b> Cue Cards points are doubled today.'},
+ {mode:'speed',mult:2,text:'<b>Speed Day.</b> Speed Round points are doubled today.'},
+ {mode:'listen',mult:2,text:'<b>Ear Training.</b> Read Aloud points are doubled today.'},
+ {mode:'review',mult:2,text:'<b>Comeback Day.</b> Error Review fixes are worth double.'},
+ {mode:'drill',mult:2,strat:'elim',text:'<b>Strategy Spotlight: Process of elimination.</b> Strategy Drills are worth double.'},
+ {mode:'essay',mult:2,text:'<b>Essay Day.</b> Essay Sprint rubric points are doubled.'},
+ {mode:'blank',mult:2,text:'<b>Blank Slate.</b> Fill the Blank points are doubled today.'},
+ {mode:'quiz',mult:2,text:'<b>Quiz Show.</b> Practice Quiz points are doubled today.'},
+ {mode:'drill',mult:2,strat:'keywords',text:'<b>Strategy Spotlight: Watch the keywords.</b> Strategy Drills are worth double.'}
+];
+const twist=()=>{const k=dkey();let h=0;for(const c of k)h=(h*31+c.charCodeAt(0))>>>0;return TWISTS[h%TWISTS.length]};
+
+/* ---------- content builder ---------- */
+const STOP=new Set('about above after again against because before being below between could does doing during each further having into itself might other ought ourselves should their theirs themselves there these those through under until which while would yours students student teacher teachers another something however example usually without within'.split(' '));
+const reEsc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const reFor=t=>new RegExp('\\b'+reEsc(t)+'\\b','i');
+function build(text,sub,src){
+ text=String(text).replace(/\r/g,'');
+ const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+ const flat=text.replace(/\s+/g,' ').trim();
+ const sents=(flat.match(/[^.!?]+[.!?]+["')\]]?(?=\s|$)/g)||[]).map(s=>s.trim()).filter(s=>s.length>20);
+ const chunks=[];let cur='';
+ for(const s of sents){if(cur&&(cur+' '+s).length>550){chunks.push(cur.trim());cur=''}cur+=' '+s}
+ if(cur.trim())chunks.push(cur.trim());
+ const cards=[],seen=new Set();
+ const addCard=(f,b)=>{f=f.replace(/^[-*•\d.)\s]+/,'').replace(/^(the|a|an)\s+/i,'').trim();b=b.trim();const k=f.toLowerCase();if(f.length<2||f.length>60||b.length<8||seen.has(k))return;seen.add(k);cards.push({id:'c'+hash(src+f),front:f,back:b,sub,src})};
+ for(const l of lines){const m=l.match(/^(.{2,60}?)\s*(?::|\s[–—-]\s)\s*(.{8,300})$/);if(m&&m[1].split(' ').length<=7&&!/https?$/i.test(m[1]))addCard(m[1],m[2])}
+ for(const s of sents){const m=s.match(/^(?:The |A |An )?([A-Z0-9][\w'’\- ]{1,50}?)\s+(?:is|are|refers to|means|describes)\s+(.{10,250})$/);if(m&&m[1].split(' ').length<=5)addCard(m[1],s)}
+ const terms=new Map();
+ const addT=(t,w)=>{t=t.trim();if(t.length<3||t.length>40)return;const k=t.toLowerCase();terms.set(k,{t,w:(terms.get(k)?.w||0)+w})};
+ cards.forEach(c=>addT(c.front,5));
+ (flat.match(/\b[A-Z][a-z]+(?:\s(?:of\s)?[A-Z][a-z]+)+\b/g)||[]).forEach(t=>addT(t,2));
+ const freq={};(flat.toLowerCase().match(/\b[a-z]{7,}\b/g)||[]).forEach(w=>{if(!STOP.has(w))freq[w]=(freq[w]||0)+1});
+ Object.entries(freq).filter(([,n])=>n>=2).forEach(([w,n])=>addT(w,n));
+ const T=[...terms.values()].sort((a,b)=>b.w-a.w).slice(0,120).map(x=>x.t);
+ const blanks=[],qs=[];
+ for(const s of sents){const wc=s.split(' ').length;if(wc<6||wc>45)continue;
+  const hit=T.filter(t=>reFor(t).test(s)).sort((a,b)=>b.length-a.length)[0];if(!hit)continue;
+  const ans=s.match(reFor(hit))[0],bt=s.replace(reFor(hit),'_____');
+  blanks.push({id:'b'+hash(src+bt),text:bt,ans,sub,src});
+  const others=shuffle(T.filter(t=>t.toLowerCase()!==hit.toLowerCase()&&!reFor(t).test(s)));
+  if(others.length>=3){const ch=shuffle([ans,...others.slice(0,3)]);qs.push({id:'q'+hash(src+bt),q:'Fill in the blank: '+bt,choices:ch,ans:ch.indexOf(ans),exp:'From '+src+': "'+s+'"',sub,src})}
+  if(blanks.length>=250)break}
+ for(const c of cards){const others=shuffle(cards.filter(o=>o!==c)).slice(0,3).map(o=>o.front);if(others.length<3)break;
+  const ch=shuffle([c.front,...others]),desc=c.back.replace(reFor(c.front),'_____');
+  qs.push({id:'q'+hash(src+'def'+c.front),q:'Which term matches this description? '+desc,choices:ch,ans:ch.indexOf(c.front),exp:c.front+': '+c.back,sub,src})}
+ return {chunks:chunks.slice(0,400).map((t,i)=>({id:'k'+hash(src+i),text:t,sub,src})),cards:cards.slice(0,250),blanks:blanks.slice(0,250),qs:shuffle(qs).slice(0,300)};
+}
+const SAMPLE=build(SAMPLE_TEXT,'PEd','Starter set');
+SAMPLE.qs=[...SAMPLE_Q.map(q=>({...q,src:'Starter set'})),...SAMPLE.qs];
+
+/* ---------- state ---------- */
+const KEY='ftceStudy.v1';
+const fresh=()=>({goal:15,splits:3,rate:1,focus:'All',docs:[],days:{},points:0,best:0,ach:{},modesUsed:{},errors:[],freezes:[],cardProg:{},listenIdx:0,stats:{sessions:0,correct:0,answered:0,fixed:0,onPace:0,essays:0,spins:0,strat:{},bySub:{}}});
+let S=fresh();
+try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(fresh(),JSON.parse(raw))}catch(e){}
+S.stats=Object.assign(fresh().stats,S.stats);
+let saveWarned=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!saveWarned){saveWarned=true;toast('Storage is full or blocked. Remove a document in Library so progress keeps saving.')}}}
+const day=()=>S.days[dkey()]||(S.days[dkey()]={secs:0,sessions:0,done:false,pts:0,modes:[]});
+const sessLen=()=>Math.max(60,Math.round(S.goal*60/S.splits));
+const inFocus=x=>S.focus==='All'||x.sub===S.focus;
+function pool(kind){const mine=S.docs.flatMap(d=>d[kind]||[]);const f=mine.filter(inFocus);if(f.length)return f;const sm=SAMPLE[kind]||[];const sf=sm.filter(inFocus);if(sf.length)return sf;return mine.length?mine:sm}
+const allQs=()=>[...SAMPLE.qs,...S.docs.flatMap(d=>d.qs||[])];
+const isDone=k=>!!(S.days[k]?.done||S.freezes.includes(k));
+function streak(){let d=new Date(),n=0;if(!isDone(dkey(d)))d=addDays(d,-1);while(isDone(dkey(d))){n++;d=addDays(d,-1)}return n}
+function applyFreeze(){const y=dkey(addDays(new Date(),-1)),y2=dkey(addDays(new Date(),-2));if(!isDone(y)&&isDone(y2)&&!S.freezes.some(f=>f>=dkey(addDays(new Date(),-7)))){S.freezes.push(y);save();setTimeout(()=>toast('Streak freeze used for yesterday. Your streak is safe!'),900)}}
+const LV=['Rookie','Learner','Scholar','Ace','Expert','Master','Legend'];
+function level(){const l=Math.floor(Math.sqrt(S.points/40))+1;return {l,name:LV[Math.min(LV.length-1,Math.floor((l-1)/2))],next:l*l*40}}
+
+const ACH=[
+ ['first','First Step','Finish your first session',s=>s.stats.sessions>=1],
+ ['daily','Daily Done','Reach your daily goal',s=>Object.values(s.days).some(d=>d.done)],
+ ['split','Split Shift','Finish 3 sessions in one day',s=>Object.values(s.days).some(d=>d.sessions>=3)],
+ ['st3','3-Day Streak','Practice 3 days in a row',s=>s.best>=3],
+ ['st7','Week Warrior','7 days in a row',s=>s.best>=7],
+ ['st14','Two Weeks Strong','14 days in a row',s=>s.best>=14],
+ ['st30','Month of Mastery','30 days in a row',s=>s.best>=30],
+ ['st60','Unstoppable','60 days in a row',s=>s.best>=60],
+ ['explorer','Mode Explorer','Try all 8 study modes',s=>MODES.every(m=>s.modesUsed[m.id])],
+ ['wheel','Wheel Spinner','Let the wheel choose 10 times',s=>s.stats.spins>=10],
+ ['strategy','Strategy Master','Finish 10 drills of one strategy',s=>Object.values(s.stats.strat).some(v=>v>=10)],
+ ['comeback','Comeback','Fix 25 missed questions',s=>s.stats.fixed>=25],
+ ['pace','On Pace','Finish 5 Speed Rounds on pace',s=>s.stats.onPace>=5],
+ ['essay','Essay Pro','5 Essay Sprints with the full rubric',s=>s.stats.essays>=5],
+ ['century','Century','Answer 100 questions right',s=>s.stats.correct>=100],
+ ['ready','Subtest Ready','80% or better on 30+ questions in one subtest',s=>Object.values(s.stats.bySub).some(b=>b.a>=30&&b.c/b.a>=.8)],
+ ['library','Librarian','Add 3 of your own documents',s=>s.docs.length>=3]
+].map(([id,name,desc,test])=>({id,name,desc,test}));
+function checkAch(quiet){S.best=Math.max(S.best||0,streak());const got=[];for(const a of ACH)if(!S.ach[a.id]&&a.test(S)){S.ach[a.id]=dkey();got.push(a)}if(!quiet)got.forEach((a,i)=>setTimeout(()=>toast('New badge: '+a.name),i*1600));save();return got}
+
+/* ---------- feedback ---------- */
+let toastT;
+function toast(msg){$$('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;document.body.appendChild(t);clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),2600)}
+function plus(p){if(!p)return;const e=document.createElement('div');e.className='plus';e.textContent='+'+p;document.body.appendChild(e);setTimeout(()=>e.remove(),1000)}
+function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const cs=['#ff6b4a','#ffd166','#7ad3c4','#ffffff'];for(let i=0;i<50;i++){const c=document.createElement('div');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=cs[i%4];c.style.animationDelay=Math.random()*.5+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),2400)}}
+function award(n,mode,quiet){const tw=twist();const p=Math.round(n*(tw.mode===mode?tw.mult:1));S.points+=p;day().pts+=p;if(R){R.pts+=p;$('#runPts').textContent=R.pts}$('#hPts').textContent=S.points;if(!quiet)plus(p);return p}
+const MACT={};
+function modal(html){$('#mbox').innerHTML=html;$('#modal').hidden=false;const b=$('#mbox button');if(b)b.focus()}
+function closeModal(){$('#modal').hidden=true}
+$('#modal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if('close' in b.dataset)closeModal();const a=b.dataset.m;if(a&&MACT[a])MACT[a]()});
+
+/* ---------- views ---------- */
+const NAV=[['today','Today','<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'],['pick','Study','<path d="M7 4l12 8-12 8z"/>'],['lib','Library','<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>'],['badges','Badges','<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/>'],['set','Settings','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>']];
+$('#nav').innerHTML=NAV.map(([v,l,p])=>`<button data-v="${v}">${svg(p)}${l}</button>`).join('');
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+const RENDER={today:renderToday,pick:renderPick,lib:renderLib,badges:renderBadges,set:renderSet,run:()=>{}};
+function show(v){$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));document.body.classList.toggle('running',v==='run');RENDER[v]();scrollTo(0,0)}
+function header(){$('#hStreak').textContent=streak();$('#hPts').textContent=S.points}
+
+function renderToday(){header();const d=day(),g=S.goal;
+ $('#ringMin').textContent=Math.floor(d.secs/60);$('#ringOf').textContent=`of ${g} min today`;
+ $('#ringArc').style.strokeDashoffset=326.7*(1-Math.min(1,d.secs/(g*60)));
+ const len=Math.round(sessLen()/60);
+ $('#dots').innerHTML=Array.from({length:S.splits},(_,i)=>`<span class="dot ${i<d.sessions?'on':''}"></span>`).join('');
+ $('#greet').textContent=d.done?'Goal done. Nice work!':d.secs>0?'Keep it rolling':"Ready for today's practice?";
+ $('#sessInfo').textContent=d.done?'Keep practicing for bonus points, or come back tomorrow.':`${S.splits} session${S.splits>1?'s':''} of about ${len} min. ${Math.min(d.sessions,S.splits)} done so far.`;
+ $('#startBtn').textContent=d.sessions<S.splits?`Start session ${d.sessions+1} of ${S.splits}`:'Bonus session';
+ const L=level();$('#lvl').textContent=`Level ${L.l} ${L.name} · ${L.next-S.points} points to level ${L.l+1}`;
+ $('#twist').innerHTML=`<span class="small mute">Today's twist</span><p style="margin:.2em 0 0">${twist().text}</p>`;
+ $('#sampleNote').hidden=S.docs.length>0;
+ $('#focus').innerHTML=['All',...SUBS].map(s=>`<button class="chip ${S.focus===s?'on':''}" data-f="${s}">${s}</button>`).join('');
+ const days=Array.from({length:7},(_,i)=>addDays(new Date(),i-6));const vals=days.map(x=>(S.days[dkey(x)]?.secs||0)/60);const mx=Math.max(g,...vals);
+ $('#bars').innerHTML=days.map((x,i)=>`<div class="bar ${isDone(dkey(x))?'hit':''}" style="height:${Math.max(3,vals[i]/mx*100)}%" title="${Math.round(vals[i])} min"></div>`).join('');
+ $('#barl').innerHTML=days.map((x,i)=>`<span>${'SMTWTFS'[x.getDay()]}<br>${Math.round(vals[i])}</span>`).join('');
+ const rows=SUBS.map(s=>[s,S.stats.bySub[s]]).filter(([,b])=>b&&b.a);
+ $('#acc').innerHTML=rows.length?rows.map(([s,b])=>`<div><span>${s}</span><span class="t"><i style="width:${Math.round(b.c/b.a*100)}%"></i></span><span>${Math.round(b.c/b.a*100)}%</span></div>`).join(''):'<p class="small mute">Answer a few questions to see your accuracy here.</p>';
+}
+$('#focus').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;S.focus=b.dataset.f;save();renderToday()});
+$('#startBtn').onclick=()=>show('pick');
+$('#backToday').onclick=()=>show('today');
+
+function drawWheel(){const n=MODES.length,cols=['#ff6b4a','#ffd166','#7ad3c4','#2a8f9c'];let h='';
+ MODES.forEach((m,i)=>{const a0=i/n*2*Math.PI-Math.PI/2,a1=(i+1)/n*2*Math.PI-Math.PI/2,deg=(a0+a1)/2*180/Math.PI;
+  h+=`<path d="M0 0L${(95*Math.cos(a0)).toFixed(1)} ${(95*Math.sin(a0)).toFixed(1)}A95 95 0 0 1 ${(95*Math.cos(a1)).toFixed(1)} ${(95*Math.sin(a1)).toFixed(1)}Z" fill="${cols[i%4]}" stroke="#0d3b45" stroke-width="2"/><text transform="rotate(${deg.toFixed(1)}) translate(58 0)" text-anchor="middle" dominant-baseline="middle" font-family="Fredoka,sans-serif" font-weight="600" font-size="11" fill="#10282c">${m.short}</text>`});
+ $('#wheel').innerHTML=h+'<circle r="17" fill="#0d3b45" stroke="#ffd166" stroke-width="4"/>'}
+function renderPick(){header();$('#pickLen').textContent=Math.round(sessLen()/60);const tw=twist();
+ $('#modes').innerHTML=MODES.map(m=>`<button class="mode ${tw.mode===m.id?'x2':''}" data-m="${m.id}">${svg(m.ic)}<span>${m.name}</span><small>${m.desc}</small>${tw.mode===m.id?'<span class="x2t">2x points today</span>':''}</button>`).join('')}
+drawWheel();
+$('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)startSession(b.dataset.m,'pick')});
+let wrot=0,spinning=false;
+function weightedPick(){const d=day(),tw=twist();const w=MODES.map(m=>{let x=1;if(!d.modes.includes(m.id))x+=1.5;if(!S.modesUsed[m.id])x+=1;if(tw.mode===m.id)x+=1;if(m.id==='review'&&!S.errors.length)x=.3;return x});let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<w.length;i++){r-=w[i];if(r<=0)return i}return 0}
+$('#spinBtn').onclick=()=>{if(spinning)return;spinning=true;const i=weightedPick(),seg=360/MODES.length;const center=(i+.5)*seg+(Math.random()-.5)*(seg-12);wrot+=1800+(((-center-wrot)%360)+360)%360;$('#wheel').style.transform=`rotate(${wrot}deg)`;S.stats.spins++;
+ const quick=matchMedia('(prefers-reduced-motion: reduce)').matches;setTimeout(()=>{spinning=false;toast('The wheel picked '+MODES[i].name+'!');startSession(MODES[i].id,'spin')},quick?400:3500)};
+$('#mixBtn').onclick=()=>startSession(null,'mix');
+
+/* ---------- session engine ---------- */
+let R=null,lastAct=Date.now();
+const stage=$('#stage');
+['pointerdown','keydown','input','scroll','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now();if(R&&R.idle){R.idle=false;$('#idle').hidden=true}},{passive:true}));
+function startSession(modeId,how){
+ const list=how==='mix'?shuffle(MODES.map(m=>m.id).filter(id=>id!=='review'||S.errors.length)).slice(0,3):[modeId];
+ R={len:sessLen(),secs:0,acc:0,pts:0,mix:how==='mix',list,seg:0,mode:null,timeUp:false,answered:0,right:0};
+ R.segLen=R.mix?Math.max(90,Math.floor(R.len/3)):R.len;
+ lastAct=Date.now();$('#runPts').textContent=0;$('#idle').hidden=true;show('run');setMode(list[0]);updRun()}
+function setMode(id){R.mode=id;R.segStart=R.secs;R.tickFn=null;R.blank=null;S.modesUsed[id]=1;const d=day();if(!d.modes.includes(id))d.modes.push(id);
+ const tw=twist();$('#runMode').textContent=(M(id)?M(id).name:'Quick practice')+(R.mix?` · ${R.seg+1} of ${R.list.length}`:'')+(tw.mode===id?' · 2x':'');START[id]()}
+function boundary(){if(R&&R.pendingSwitch){R.pendingSwitch=false;R.seg++;window.speechSynthesis&&speechSynthesis.cancel();toast('Switch! Next up: '+M(R.list[R.seg]).name);setMode(R.list[R.seg]);return true}return false}
+function updRun(){if(!R)return;const left=R.len-R.secs;$('#runTime').textContent=left>=0?fmt(left):'+'+fmt(-left);$('#runProg').style.width=Math.min(100,R.secs/R.len*100)+'%'}
+setInterval(()=>{if(!R||R.ended)return;
+ if(window.speechSynthesis&&speechSynthesis.speaking)lastAct=Date.now();
+ if(document.hidden||!$('#modal').hidden)return;
+ if(Date.now()-lastAct>60000){if(!R.idle){R.idle=true;$('#idle').hidden=false}return}
+ R.secs++;R.acc++;const d=day();d.secs++;
+ if(R.acc>=60){R.acc=0;award(1,R.mode,true)}
+ if(R.mix&&!R.pendingSwitch&&R.seg<R.list.length-1&&R.secs-R.segStart>=R.segLen)R.pendingSwitch=true;
+ if(!d.done&&d.secs>=S.goal*60){d.done=true;award(10,'goal',true);confetti();toast('Daily goal reached! +10');checkAch()}
+ if(R.secs>=R.len&&!R.timeUp){R.timeUp=true;modal(`<h2>Time!</h2><p>${fmt(R.secs)} studied · ${R.pts} points this session.</p><div class="row" style="justify-content:center"><button class="big" data-m="finish">Finish session</button><button data-m="keep">Keep going</button></div><p class="small mute">Extra minutes still count toward today.</p>`)}
+ if(R.secs%10===0)save();updRun();if(R.tickFn)R.tickFn()},1000);
+MACT.finish=()=>{closeModal();endSession()};MACT.keep=closeModal;
+$('#endBtn').onclick=()=>endSession();
+function endSession(){if(!R)return;window.speechSynthesis&&speechSynthesis.cancel();const d=day(),full=R.secs>=R.len;
+ if(full){d.sessions++;S.stats.sessions++;award(5,'session',true)}
+ R.ended=true;const got=checkAch(true);save();
+ const left=Math.max(0,Math.ceil((S.goal*60-d.secs)/60));
+ modal(`<h2>${full?'Session complete!':'Session saved'}</h2><p class="mute">${fmt(R.secs)} studied · ${R.pts} points${R.answered?` · ${R.right} of ${R.answered} right`:''}${full?' · +5 finish bonus':''}</p>${got.map(a=>`<p><b style="color:var(--sun)">New badge:</b> ${esc(a.name)}</p>`).join('')}<p>${d.done?'Daily goal done. See you tomorrow!':`${left} min left today.`}</p><button class="big" data-close>Back to today</button>`);
+ if(full)confetti();R=null;show('today')}
+
+const START={},STEP={},ACT={};
+stage.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!R)return;
+ if(t.id==='reveal'){$('#predict').remove();stage.querySelector('.choices').hidden=false;return}
+ if(t.classList.contains('x')){t.parentElement.classList.toggle('struck');return}
+ if(t.classList.contains('pick')){answerQ(+t.parentElement.dataset.i);return}
+ const a=t.dataset.a;if(a&&ACT[a])ACT[a](t)});
+function pickFrom(arr,key='seen'){R[key]=R[key]||new Set();let c=arr.filter(x=>!R[key].has(x.id));if(!c.length){R[key].clear();c=arr}const x=rnd(c);R[key].add(x.id);return x}
+const srcTag=x=>`<span class="tag">${esc(x.sub)}${x.src?' · '+esc(x.src):''}</span>`;
+const KW=/\b(NOT|EXCEPT|LEAST|BEST|MOST|FIRST|PRIMARY|always|never|only|none)\b/g;
+const hl=s=>s.replace(KW,'<mark>$1</mark>');
+function drawQ(q,o={}){R.q=q;R.qo=o;R.qAns=false;R.qStart=Date.now();const f=o.keywords?hl:x=>x;
+ stage.innerHTML=`${srcTag(q)}${o.head||''}<p class="stem">${f(esc(q.q))}</p>
+ ${o.predict?'<div id="predict" class="card"><p class="small mute">Predict the answer in your head first.</p><button id="reveal">Show choices</button></div>':''}
+ <div class="choices"${o.predict?' hidden':''}>${q.choices.map((c,i)=>`<div class="ch" data-i="${i}"><button class="pick">${'ABCD'[i]}. ${f(esc(c))}</button><button class="x" aria-label="Cross out choice ${'ABCD'[i]}">✕</button></div>`).join('')}</div><div class="fb" id="fb"></div>`}
+function tally(sub,ok){R.answered++;S.stats.answered++;const b=S.stats.bySub[sub]||(S.stats.bySub[sub]={a:0,c:0});b.a++;if(ok){R.right++;S.stats.correct++;b.c++}}
+function answerQ(i){if(R.qAns)return;R.qAns=true;const q=R.q,o=R.qo,ok=i===q.ans;tally(q.sub,ok);
+ $$('#stage .ch').forEach((el,j)=>{if(j===q.ans)el.classList.add('right');else if(j===i)el.classList.add('wrong')});
+ if(ok){if(o.review){S.errors=S.errors.filter(x=>x!==q.id);S.stats.fixed++;award(3,R.mode)}else award(2,R.mode)}
+ else if(!S.errors.includes(q.id))S.errors.push(q.id);
+ save();if(o.onDone)return o.onDone(ok);
+ $('#fb').innerHTML=`<p><b>${ok?'Correct!':'Not quite.'}</b> ${esc(q.exp||'')}</p><button class="big" data-a="nextQ">Next</button>`;$('#fb button').focus()}
+ACT.nextQ=()=>{if(!boundary())STEP[R.mode]()};
+
+/* quiz */
+START.quiz=()=>STEP.quiz();
+STEP.quiz=()=>drawQ(pickFrom(pool('qs')));
+
+/* strategy drill */
+START.drill=()=>{const tw=twist();R.strat=(tw.mode==='drill'&&STRATS.find(s=>s.id===tw.strat))||rnd(STRATS);R.dn=0;
+ stage.innerHTML=`<div class="card"><span class="tag">Strategy drill</span><h2>${R.strat.name}</h2><p>${R.strat.tip}</p><p class="small mute">5 questions with this strategy's helper turned on.</p><button class="big" data-a="drillGo">Start drill</button></div>`};
+ACT.drillGo=()=>STEP.drill();
+STEP.drill=()=>{const st=R.strat;
+ if(R.dn>=5){S.stats.strat[st.id]=(S.stats.strat[st.id]||0)+1;award(5,'drill');checkAch();R.tickFn=null;stage.innerHTML=`<div class="card"><h2>Drill done</h2><p>You practiced <b>${st.name}</b>. +5 bonus.</p><button class="big" data-a="drillAgain">Another drill</button></div>`;return}
+ R.dn++;const h=st.helper;
+ drawQ(pickFrom(pool('qs')),{predict:h==='predict',keywords:h==='keywords',head:`<p class="small"><b>${st.name}</b> · ${R.dn} of 5 · ${esc(st.cue)} ${h==='pace'?'<b id="qclock" style="color:var(--sun)">0s</b>':''}${h==='skip'?' <button class="chip" data-a="nextQ">Skip</button>':''}</p>`});
+ R.tickFn=h==='pace'?()=>{const c=$('#qclock');if(c&&!R.qAns)c.textContent=Math.round((Date.now()-R.qStart)/1000)+'s'}:null};
+ACT.drillAgain=()=>{if(!boundary())START.drill()};
+
+/* speed round */
+const PACE={ELS:80,Reading:110,Math:170,Essay:90,PEd:100,'Subject Area':100,General:90};
+START.speed=()=>{R.sp=null;stage.innerHTML=`<div class="card"><span class="tag">Speed round</span><h2>8 questions, beat the clock</h2><p>You get half the real exam's time per question. Finish in time for a +10 on-pace bonus.</p><button class="big" data-a="speedGo">Go</button></div>`};
+ACT.speedGo=()=>{const qs=Array.from({length:8},()=>pickFrom(pool('qs')));R.sp={qs,i:0,t0:Date.now(),right:0,limit:qs.reduce((a,q)=>a+(PACE[q.sub]||90),0)/2};
+ R.tickFn=()=>{const b=$('#sbar');if(b&&R.sp)b.style.width=Math.min(100,(Date.now()-R.sp.t0)/10/R.sp.limit)+'%'};STEP.speed()};
+STEP.speed=()=>{const sp=R.sp;if(!sp)return START.speed();
+ if(sp.i>=sp.qs.length){const used=(Date.now()-sp.t0)/1000,on=used<=sp.limit;if(on){S.stats.onPace++;award(10,'speed')}R.sp=null;R.tickFn=null;checkAch();
+  stage.innerHTML=`<div class="card"><h2>${on?'On pace!':'A little slow this time'}</h2><p>${sp.right} of 8 right in ${Math.round(used)}s (target ${Math.round(sp.limit)}s).${on?' +10 bonus.':''}</p><button class="big" data-a="speedAgain">Another round</button></div>`;return}
+ const q=sp.qs[sp.i++];
+ drawQ(q,{head:`<div class="prog" style="margin-bottom:10px"><i id="sbar" style="background:var(--sun)"></i></div><p class="small">Question ${sp.i} of 8 · ${sp.right} right</p>`,onDone:ok=>{if(ok)sp.right++;setTimeout(()=>{if(R&&R.sp===sp)STEP.speed()},700)}});R.tickFn()};
+ACT.speedAgain=()=>{if(!boundary())START.speed()};
+
+/* error review */
+START.review=()=>STEP.review();
+STEP.review=()=>{const all=allQs(),list=S.errors.map(id=>all.find(q=>q.id===id)).filter(Boolean);
+ if(!list.length){stage.innerHTML='<div class="card"><h2>No missed questions</h2><p>Nothing to fix right now. Try a practice quiz instead.</p><button class="big" data-a="toQuiz">Practice quiz</button></div>';return}
+ drawQ(rnd(list),{review:true,head:`<p class="small">${list.length} missed question${list.length>1?'s':''} to fix · +3 each</p>`})};
+ACT.toQuiz=()=>setMode('quiz');
+
+/* cue cards */
+const IV=[0,1,3,7,14,30];
+function cardQueue(){const t=dkey(),cs=pool('cards'),due=cs.filter(c=>{const p=S.cardProg[c.id];return !p||!p.due||p.due<=t});return shuffle(due.length?due:cs)}
+START.cards=()=>{R.cq=cardQueue();R.ci=0;STEP.cards()};
+STEP.cards=()=>{if(!R.cq.length){stage.innerHTML='<p>No cards yet. Add documents in Library.</p>';return}
+ if(R.ci>=R.cq.length){R.cq=cardQueue();R.ci=0}const c=R.cq[R.ci];R.card=c;R.flipped=false;
+ stage.innerHTML=`${srcTag(c)}<button class="flip" data-a="flip">${esc(c.front)}</button><p class="small mute" style="text-align:center">Tap the card to flip · card ${R.ci+1} of ${R.cq.length}</p><div class="row" id="rate" hidden style="justify-content:center"><button data-a="r0" style="background:var(--coral)">Again</button><button data-a="r1">Hard</button><button data-a="r2" style="background:var(--sea);color:#10282c">Easy</button></div>`};
+ACT.flip=t=>{R.flipped=!R.flipped;t.classList.toggle('back',R.flipped);t.textContent=R.flipped?R.card.back:R.card.front;$('#rate').hidden=false};
+function rateCard(g){const c=R.card,p=S.cardProg[c.id]||{box:0};
+ if(g===0){p.box=0;p.due=dkey();if(R.cq.length<400)R.cq.push(c)}else if(g===1)p.due=dkey(addDays(new Date(),1));else{p.box=Math.min(5,p.box+1);p.due=dkey(addDays(new Date(),IV[p.box]));award(1,'cards')}
+ S.cardProg[c.id]=p;R.ci++;save();if(!boundary())STEP.cards()}
+ACT.r0=()=>rateCard(0);ACT.r1=()=>rateCard(1);ACT.r2=()=>rateCard(2);
+
+/* fill the blank */
+function blankHTML(b,head){R.blank=b;R.bDone=false;return `<div class="card" style="margin-top:12px"><p class="small mute">${head||'Type the missing word or phrase'}</p><p class="stem">${esc(b.text)}</p><form id="bform" class="row"><input id="bin" autocomplete="off" aria-label="Your answer" style="flex:1 1 200px"><button class="big" type="submit">Check</button><button type="button" data-a="hint">Hint</button></form><div id="bfb" class="fb"></div></div>`}
+START.blank=()=>STEP.blank();
+STEP.blank=()=>{const bl=pool('blanks');if(!bl.length){stage.innerHTML='<p>No fill-in items yet. Add documents in Library.</p>';return}
+ const b=pickFrom(bl,'bseen');stage.innerHTML=srcTag(b)+blankHTML(b)+'<div class="row" style="margin-top:10px"><button data-a="bnext">Skip</button></div>'};
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+stage.addEventListener('submit',e=>{e.preventDefault();if(!R||!R.blank||R.bDone)return;const v=norm($('#bin').value);if(!v)return;
+ const a=norm(R.blank.ans),ok=v===a||v+'s'===a||v===a+'s';R.bDone=true;tally(R.blank.sub,ok);if(ok)award(2,R.mode);
+ const nx=R.mode==='listen'?'lnext':'bnext';
+ $('#bfb').innerHTML=`<p><b>${ok?'Correct!':'Answer:'}</b> ${ok?'':esc(R.blank.ans)}</p><button class="big" data-a="${nx}">Next</button>`;save()});
+ACT.hint=()=>{if(R.blank)$('#bfb').innerHTML=`<p class="small">Starts with "${esc(R.blank.ans[0])}", ${R.blank.ans.length} letters.</p>`};
+ACT.bnext=()=>{if(!boundary())STEP.blank()};
+
+/* read aloud */
+START.listen=()=>STEP.listen();
+STEP.listen=()=>{const ch=pool('chunks');if(!ch.length){stage.innerHTML='<p>Nothing to read yet. Add documents in Library.</p>';return}
+ const i=S.listenIdx%ch.length,c=ch[i];R.lc=c;R.lplaying=false;R.lss=(c.text.match(/[^.!?]+[.!?]+["')\]]?/g)||[c.text]).map(s=>s.trim());
+ stage.innerHTML=`${srcTag(c)}<span class="tag">part ${i+1} of ${ch.length}</span><div class="card" id="ltext" style="font-size:18px;line-height:1.75">${R.lss.map((s,j)=>`<span data-s="${j}">${esc(s)}</span> `).join('')}</div>
+ <div class="row" style="margin-top:12px"><button class="big" data-a="lplay">Play</button><button data-a="lnext">Next part</button></div>${'speechSynthesis' in window?'':'<p class="small mute">This browser cannot read aloud, so read along silently, then tap Next part.</p>'}<div id="lcheck"></div>`};
+ACT.lplay=t=>{const syn=window.speechSynthesis;if(!syn)return;if(R.lplaying){R.lplaying=false;syn.cancel();t.textContent='Play';return}
+ R.lplaying=true;t.textContent='Stop';let j=0;const mine=R.lc;
+ const say=()=>{if(!R||!R.lplaying||R.lc!==mine)return;$$('#ltext span').forEach(s=>s.classList.toggle('said',+s.dataset.s===j));
+  if(j>=R.lss.length){R.lplaying=false;t.textContent='Play again';listenDone();return}
+  const u=new SpeechSynthesisUtterance(R.lss[j]);u.rate=S.rate;u.onend=()=>{j++;say()};u.onerror=()=>{if(R)R.lplaying=false;t.textContent='Play'};syn.speak(u)};
+ syn.cancel();say()};
+function listenDone(){const b=pool('blanks').find(b=>R.lc.text.includes(b.text.replace('_____',b.ans)));$('#lcheck').innerHTML=b?blankHTML(b,'Quick check from what you just heard'):'<p class="mute">Nice listening. Tap Next part to keep going.</p>'}
+ACT.lnext=()=>{if(R.lplaying){R.lplaying=false;window.speechSynthesis&&speechSynthesis.cancel()}S.listenIdx++;if(!boundary())STEP.listen()};
+
+/* essay sprint */
+START.essay=()=>{const p=rnd(PROMPTS);R.es={t0:R.secs,len:Math.max(180,R.len-R.secs)};
+ stage.innerHTML=`<span class="tag">Essay sprint</span><div class="card"><p class="small mute">Prompt (sample)</p><p class="stem">${esc(p)}</p></div><p id="ephase" class="small" style="margin:10px 0"></p><textarea id="etext" rows="10" placeholder="Plan first: thesis plus three supporting points. Then write." aria-label="Your essay"></textarea><div class="row" style="margin-top:8px"><span class="mute small" id="ewc">0 words</span><button class="big" data-a="efin" style="margin-left:auto">Finish and self-score</button></div>`;
+ R.tickFn=essayTick;essayTick()};
+function essayTick(){if(!R.es)return;const f=(R.secs-R.es.t0)/R.es.len;const ph=f<.2?['Plan','Write your thesis and three supporting points.']:f<.85?['Write','Intro, body paragraphs with specific examples, conclusion.']:['Proofread','Fix spelling, agreement and missing words.'];const e=$('#ephase');if(e)e.innerHTML=`<b style="color:var(--sun)">${ph[0]}</b> · ${ph[1]}`}
+stage.addEventListener('input',e=>{if(e.target.id==='etext')$('#ewc').textContent=(e.target.value.match(/\S+/g)||[]).length+' words'});
+const RUB=['A clear thesis that answers the prompt','At least two specific examples','Organized paragraphs with transitions','A real conclusion','Proofread for errors'];
+ACT.efin=()=>{R.tickFn=null;stage.innerHTML=`<div class="card"><h2>Score your essay</h2><p class="small mute">Check each one you honestly met. +2 each.</p>${RUB.map(r=>`<label class="row" style="margin:10px 0;flex-wrap:nowrap"><input type="checkbox" class="rub" style="width:24px;min-height:24px;flex:none"> ${r}</label>`).join('')}<button class="big" data-a="escore">Save score</button></div>`};
+ACT.escore=()=>{const n=$$('.rub').filter(c=>c.checked).length;award(n*2,'essay');if(n===5)S.stats.essays++;checkAch();R.es=null;
+ stage.innerHTML=`<div class="card"><h2>${n} of 5 on the rubric</h2><p>${n===5?'Full marks on your checklist!':'Pick one unchecked item to focus on next time.'}</p><button class="big" data-a="eagain">Another prompt</button></div>`};
+ACT.eagain=()=>{if(!boundary())START.essay()};
+
+/* quick practice (iPhone #quick link) */
+START.quick=()=>{R.qn=0;STEP.quick()};
+STEP.quick=()=>{if(R.qn>=3){stage.innerHTML=`<div class="card"><h2>Nice! ${R.right} of 3 right</h2><p>${R.pts} points earned. You can go back to your app now.</p><button class="big" data-a="quickDone">Finish</button></div>`;return}
+ R.qn++;drawQ(pickFrom(pool('qs')),{head:`<p class="small">Quick practice · ${R.qn} of 3</p>`})};
+ACT.quickDone=()=>endSession();
+function startQuick(){startSession('quick','pick');R.len=180;updRun()}
+addEventListener('hashchange',()=>{if(location.hash==='#quick'&&!R)startQuick()});
+
+/* deck export for the blockers, and live sync with the FTCE Study phone app */
+function deckJSON(){const mine=S.docs.flatMap(d=>d.qs||[]);const src=(mine.length?mine:SAMPLE.qs).slice(0,500);
+ return {n:src.length,t:JSON.stringify({format:'doomscroll-deck-v1',name:'Study Time export '+dkey(),questions:src.map(q=>({id:q.id,q:q.q,choices:q.choices,answer:q.ans,explanation:q.exp||'',subtest:q.sub||''}))})}}
+const IOS_BRIDGE=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.dsNative;
+const IN_APP=!!(window.DSNative||IOS_BRIDGE);
+/* Inside the app, every document change updates Doomscroll mode's questions automatically. */
+function syncNative(show){if(!IN_APP)return false;const {n,t}=deckJSON();
+ try{if(window.DSNative){window.DSNative.importDeck(t);if(show)$('#expMsg').textContent=`Sent ${n} questions to Doomscroll mode.`}
+  else{window.dsNativeResult=c=>{if(show)$('#expMsg').textContent=`Sent ${c} questions to Doomscroll mode.`};IOS_BRIDGE.postMessage({action:'importDeck',deck:t})}
+  return true}catch(e){return false}}
+$('#expBtn').onclick=async()=>{if(syncNative(true))return;const {n,t}=deckJSON();const src={length:n};
+ try{await navigator.clipboard.writeText(t);$('#expMsg').textContent=`Copied ${src.length} questions.`;$('#expOut').hidden=true}
+ catch(e){$('#expOut').hidden=false;$('#expOut').value=t;$('#expOut').select();$('#expMsg').textContent='Copy was blocked. Select the text below and copy it.'}};
+
+/* ---------- library ---------- */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',MAMMOTH='https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
+const loaded={};
+const loadScript=src=>loaded[src]||(loaded[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete loaded[src];no(new Error('reader'))};document.head.appendChild(s)}));
+const fMsg=t=>$('#fMsg').textContent=t;
+async function readFile(f){const n=f.name.toLowerCase();
+ if(n.endsWith('.pdf')){await loadScript(PDFJS);await loadScript(PDFW);window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFW;
+  const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let out='';
+  for(let p=1;p<=pdf.numPages;p++){fMsg(`Reading ${f.name}: page ${p} of ${pdf.numPages}`);const tc=await (await pdf.getPage(p)).getTextContent();out+=tc.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('')+'\n';if(out.length>400000)break}return out}
+ if(n.endsWith('.docx')){fMsg('Reading '+f.name+'…');await loadScript(MAMMOTH);return (await window.mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+ return await f.text()}
+function addDoc(name,sub,text){const b=build(String(text).slice(0,400000),sub,name);const d={id:uid(),name,sub,added:dkey(),...b};S.docs.push(d);save();syncNative();return d}
+function bankFromCSV(t,sub,src){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'){row.push(f);rows.push(row);row=[];f=''}else if(c!=='\r')f+=c}if(f||row.length){row.push(f);rows.push(row)}
+ const h=(rows.shift()||[]).map(x=>x.trim().toLowerCase()),ix=k=>h.indexOf(k);if(ix('question')<0)return null;
+ return rows.filter(x=>(x[ix('question')]||'').trim()).map(x=>{const ch=['a','b','c','d'].map(k=>(x[ix(k)]||'').trim());const a='ABCD'.indexOf(((x[ix('answer')]||'A').trim().toUpperCase())[0]);const sb=ix('subtest')>=0?(x[ix('subtest')]||'').trim():'';const qq=x[ix('question')].trim();return {id:'q'+hash(src+qq),q:qq,choices:ch,ans:Math.max(0,a),exp:ix('explanation')>=0?(x[ix('explanation')]||''):'',sub:SUBS.includes(sb)?sb:sub,src}}).filter(q=>q.choices.filter(Boolean).length>=2)}
+$('#fIn').onchange=async e=>{const files=[...e.target.files],sub=$('#fSub').value;
+ for(const f of files){try{const n=f.name.toLowerCase();let d;
+  if(n.endsWith('.csv')||n.endsWith('.json')){const t=await f.text();let qs=null;
+   if(n.endsWith('.csv'))qs=bankFromCSV(t,sub,f.name);else{const j=JSON.parse(t);if(Array.isArray(j))qs=j.map(x=>({id:'q'+hash(f.name+(x.q||x.question||'')),q:String(x.q||x.question||''),choices:(x.choices||[]).map(String),ans:+x.answer||0,exp:String(x.explanation||''),sub:SUBS.includes(x.subtest)?x.subtest:sub,src:f.name})).filter(q=>q.q&&q.choices.length>=2)}
+   if(qs&&qs.length){d={id:uid(),name:f.name,sub,added:dkey(),chunks:[],cards:[],blanks:[],qs};S.docs.push(d);save()}else d=addDoc(f.name,sub,t)}
+  else d=addDoc(f.name,sub,await readFile(f));
+  const total=d.qs.length+d.cards.length+d.chunks.length;
+  fMsg(total?`Added ${f.name}: ${d.qs.length} questions, ${d.cards.length} cards, ${d.blanks.length} fill-ins, ${d.chunks.length} read-aloud parts.`:`Added ${f.name}, but found very little text. A scanned PDF has no text layer; try pasting the text instead.`)}
+ catch(err){fMsg('Could not read '+f.name+'. Try pasting its text instead.')}}
+ e.target.value='';syncNative();renderLib();checkAch()};
+$('#pAdd').onclick=()=>{const t=$('#pText').value.trim();if(t.length<80){toast('Paste a bit more text first (a paragraph or more).');return}const name=$('#pName').value.trim()||'Pasted notes '+dkey();const d=addDoc(name,$('#pSub').value,t);$('#pText').value='';$('#pName').value='';toast(`Added: ${d.qs.length} questions, ${d.cards.length} cards`);renderLib();checkAch()};
+function renderLib(){header();const opts=SUBS.map(s=>`<option>${s}</option>`).join('');['#fSub','#pSub'].forEach(id=>{const v=$(id).value;$(id).innerHTML=opts;if(v)$(id).value=v});
+ $('#libNote').textContent=S.docs.length?`${S.docs.length} document${S.docs.length>1?'s':''} loaded.`:'No documents yet, so Study Time is using the starter set (sample content).';
+ $('#docList').innerHTML=S.docs.map(d=>`<div class="card row"><div style="flex:1 1 200px"><b>${esc(d.name)}</b><div class="small mute">${esc(d.sub)} · ${d.qs.length} questions · ${d.cards.length} cards · ${d.blanks.length} fill-ins · ${d.chunks.length} read-aloud parts</div></div><select data-sub="${d.id}" aria-label="Subtest for ${esc(d.name)}" style="width:auto">${SUBS.map(s=>`<option ${s===d.sub?'selected':''}>${s}</option>`).join('')}</select><button data-del="${d.id}" style="background:transparent;border:2px solid var(--coral)">Delete</button></div>`).join('')}
+$('#docList').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete';return}
+ const d=S.docs.find(x=>x.id===b.dataset.del);S.docs=S.docs.filter(x=>x!==d);const gone=new Set((d?.qs||[]).map(q=>q.id));S.errors=S.errors.filter(id=>!gone.has(id));save();syncNative();renderLib()});
+$('#docList').addEventListener('change',e=>{const s=e.target.closest('[data-sub]');if(!s)return;const d=S.docs.find(x=>x.id===s.dataset.sub);if(!d)return;d.sub=s.value;['qs','cards','blanks','chunks'].forEach(k=>(d[k]||[]).forEach(x=>x.sub=s.value));save();renderLib()});
+
+/* ---------- badges ---------- */
+function renderBadges(){header();checkAch(true);const n=ACH.filter(a=>S.ach[a.id]).length;$('#bSum').textContent=`${n} of ${ACH.length} earned · best streak ${S.best||0} days`;
+ $('#badges').innerHTML=ACH.map(a=>`<div class="badge ${S.ach[a.id]?'got':''}"><span class="m">${S.ach[a.id]?STAR:STAR_OFF}</span><div><b>${a.name}</b><div class="small mute">${a.desc}${S.ach[a.id]?' · earned '+S.ach[a.id]:''}</div></div></div>`).join('');
+ const mins=Math.round(Object.values(S.days).reduce((a,d)=>a+d.secs,0)/60),L=level();
+ $('#nums').innerHTML=[[S.points,'points'],['Lv '+L.l,L.name],[mins,'minutes studied'],[S.stats.sessions,'sessions'],[S.stats.correct,'answers right'],[S.stats.answered?Math.round(S.stats.correct/S.stats.answered*100)+'%':'–','accuracy'],[S.errors.length,'to review'],[Object.values(S.days).filter(d=>d.done).length,'goal days']].map(([v,l])=>`<div class="num"><b>${v}</b><span class="small mute">${l}</span></div>`).join('')}
+
+/* ---------- settings ---------- */
+function fixSplits(){while(S.splits>1&&S.goal/S.splits<3)S.splits--}
+function renderSet(){header();
+ $('#goalChips').innerHTML=[10,15,20,30,45,60].map(g=>`<button class="chip ${S.goal===g?'on':''}" data-g="${g}">${g} min</button>`).join('');$('#goalCustom').value=S.goal;
+ $('#splitChips').innerHTML=[1,2,3,4,5,6].map(n=>`<button class="chip ${S.splits===n?'on':''}" data-s="${n}" ${S.goal/n<3?'disabled':''}>${n}</button>`).join('');
+ $('#splitInfo').textContent=`${S.splits} session${S.splits>1?'s':''} of about ${Math.round(sessLen()/60)} min each. Sessions are at least 3 minutes.`;
+ $('#rate').value=S.rate;$('#rateV').textContent=`${S.rate}x speed`}
+$('#goalChips').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;S.goal=+b.dataset.g;fixSplits();save();renderSet()});
+$('#goalCustom').addEventListener('change',e=>{const v=Math.round(+e.target.value);if(v>=5&&v<=240){S.goal=v;fixSplits();save()}renderSet()});
+$('#splitChips').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b||b.disabled)return;S.splits=+b.dataset.s;save();renderSet()});
+$('#rate').addEventListener('input',e=>{S.rate=+e.target.value;$('#rateV').textContent=`${S.rate}x speed`;save()});
+$('#copyBk').onclick=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);$('#bkMsg').textContent='Backup copied. Paste it somewhere safe.'}catch(e){$('#bkIn').value=t;$('#bkIn').select();$('#bkMsg').textContent='Copy was blocked, so the backup is in the box above. Select it and copy.'}};
+$('#restBk').onclick=()=>{try{const j=JSON.parse($('#bkIn').value);if(!j||typeof j!=='object'||!('points' in j))throw 0;S=Object.assign(fresh(),j);S.stats=Object.assign(fresh().stats,S.stats);save();$('#bkIn').value='';$('#bkMsg').textContent='Progress restored.';renderSet()}catch(e){$('#bkMsg').textContent='That does not look like a Study Time backup.'}};
+$('#resetBtn').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to erase all progress and documents';return}S=fresh();save();b.dataset.sure='';b.textContent='Reset everything';$('#bkMsg').textContent='Everything was reset.';renderSet()};
+
+if(IN_APP){$('#dsInfo').textContent='You are in the FTCE Study app. Turn Doomscroll mode on from the Doomscroll screen. Your Study Time questions sync to it automatically whenever you add or remove documents.';$('#dsRow').hidden=false;
+ $('#dsSend').onclick=()=>{$('#dsMsg').textContent=syncNative()?'Sent.':'Could not reach the app.'}}
+
+/* ---------- go ---------- */
+applyFreeze();checkAch(true);show('today');if(location.hash==='#quick')startQuick();syncNative();
+}
+</script>
+</body></html>

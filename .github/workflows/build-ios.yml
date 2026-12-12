@@ -1,0 +1,24 @@
+name: Build iOS (simulator compile check)
+# Shared by both repos. Ftcestudy checks FTCEStudy; Doomscroll checks StudyLock.
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", "web/**", ".github/workflows/build-ios.yml"]
+  workflow_dispatch: {}
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      SCHEME: ${{ contains(github.repository, 'ftcestudy') && 'FTCEStudy' || 'StudyLock' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        working-directory: ios
+        run: brew install xcodegen && xcodegen
+      - name: Build ${{ env.SCHEME }} for the iOS Simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project StudySuite.xcodeproj -scheme "$SCHEME" \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -40

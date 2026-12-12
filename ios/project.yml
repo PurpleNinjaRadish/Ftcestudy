@@ -1,0 +1,186 @@
+# Two apps from one codebase. Generate the Xcode project with:  brew install xcodegen && xcodegen
+name: StudySuite
+options:
+  bundleIdPrefix: com.mrt
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""          # your Apple Developer Team ID (or pick it in Xcode)
+    MARKETING_VERSION: "2.0"
+    CURRENT_PROJECT_VERSION: "2"
+targets:
+  FTCEStudy:
+    type: application
+    scheme: {}
+    platform: iOS
+    sources: [App, Shared, Resources, {path: ../web/index.html, buildPhase: resources}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mrt.ftcestudy
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) "
+    info:
+      path: Generated/FTCEStudy/Info.plist
+      properties:
+        CFBundleDisplayName: FTCE Study
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSPhotoLibraryUsageDescription: Pick a photo of an assignment so AI can write practice questions from it.
+    entitlements:
+      path: Generated/FTCEStudy/App.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.mrt.ftcestudy]
+    dependencies:
+      - target: FTCEStudyMonitor
+      - target: FTCEStudyShieldConfig
+      - target: FTCEStudyShieldAction
+  FTCEStudyMonitor:
+    type: app-extension
+    platform: iOS
+    sources: [Monitor, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mrt.ftcestudy.monitor
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) "
+    info:
+      path: Generated/FTCEStudyMonitor/Info.plist
+      properties:
+        CFBundleDisplayName: DSMonitor
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).DSMonitor
+    entitlements:
+      path: Generated/FTCEStudyMonitor/Monitor.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.mrt.ftcestudy]
+  FTCEStudyShieldConfig:
+    type: app-extension
+    platform: iOS
+    sources: [ShieldConfig, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mrt.ftcestudy.shieldconfig
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) "
+    info:
+      path: Generated/FTCEStudyShieldConfig/Info.plist
+      properties:
+        CFBundleDisplayName: DSShieldConfig
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).DSShieldConfig
+    entitlements:
+      path: Generated/FTCEStudyShieldConfig/ShieldConfig.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.mrt.ftcestudy]
+  FTCEStudyShieldAction:
+    type: app-extension
+    platform: iOS
+    sources: [ShieldAction, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mrt.ftcestudy.shieldaction
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) "
+    info:
+      path: Generated/FTCEStudyShieldAction/Info.plist
+      properties:
+        CFBundleDisplayName: DSShieldAction
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettings.shield-action-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).DSShieldAction
+    entitlements:
+      path: Generated/FTCEStudyShieldAction/ShieldAction.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.mrt.ftcestudy]
+  StudyLock:
+    type: application
+    scheme: {}
+    platform: iOS
+    sources: [App, Shared, Resources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mrt.studylock
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FAMILY"
+    info:
+      path: Generated/StudyLock/Info.plist
+      properties:
+        CFBundleDisplayName: StudyLock
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSPhotoLibraryUsageDescription: Pick a photo of an assignment so AI can write practice questions from it.
+    entitlements:
+      path: Generated/StudyLock/App.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.mrt.studylock]
+    dependencies:
+      - target: StudyLockMonitor
+      - target: StudyLockShieldConfig
+      - target: StudyLockShieldAction
+  StudyLockMonitor:
+    type: app-extension
+    platform: iOS
+    sources: [Monitor, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mrt.studylock.monitor
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FAMILY"
+    info:
+      path: Generated/StudyLockMonitor/Info.plist
+      properties:
+        CFBundleDisplayName: DSMonitor
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).DSMonitor
+    entitlements:
+      path: Generated/StudyLockMonitor/Monitor.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.mrt.studylock]
+  StudyLockShieldConfig:
+    type: app-extension
+    platform: iOS
+    sources: [ShieldConfig, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mrt.studylock.shieldconfig
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FAMILY"
+    info:
+      path: Generated/StudyLockShieldConfig/Info.plist
+      properties:
+        CFBundleDisplayName: DSShieldConfig
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).DSShieldConfig
+    entitlements:
+      path: Generated/StudyLockShieldConfig/ShieldConfig.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.mrt.studylock]
+  StudyLockShieldAction:
+    type: app-extension
+    platform: iOS
+    sources: [ShieldAction, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mrt.studylock.shieldaction
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FAMILY"
+    info:
+      path: Generated/StudyLockShieldAction/Info.plist
+      properties:
+        CFBundleDisplayName: DSShieldAction
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettings.shield-action-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).DSShieldAction
+    entitlements:
+      path: Generated/StudyLockShieldAction/ShieldAction.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.mrt.studylock]

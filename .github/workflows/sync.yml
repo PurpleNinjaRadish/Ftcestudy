@@ -1,0 +1,39 @@
+name: Sync shared code to the sister repo
+# Ftcestudy <-> Doomscroll share everything except README.md.
+# A push to main here copies the shared code to the other repo, which then builds its own app.
+# Setup once, in BOTH repos: Settings -> Secrets and variables -> Actions -> New secret
+#   SYNC_TOKEN = a fine-grained personal access token with "Contents: Read and write" on both repos.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+concurrency: sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: ${{ !contains(github.event.head_commit.message, '[sync]') }}
+    env:
+      SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+      OTHER: ${{ contains(github.repository, 'ftcestudy') && 'PurpleNinjaRadish/Doomscroll' || 'PurpleNinjaRadish/Ftcestudy' }}
+    steps:
+      - name: Check for the token
+        run: |
+          if [ -z "$SYNC_TOKEN" ]; then
+            echo "::warning::SYNC_TOKEN is not set, so changes were not copied to $OTHER. See the setup note in sync.yml."
+          fi
+      - uses: actions/checkout@v4
+        if: env.SYNC_TOKEN != ''
+        with:
+          path: here
+      - name: Copy shared code to ${{ env.OTHER }}
+        if: env.SYNC_TOKEN != ''
+        run: |
+          git clone --depth 1 "https://x-access-token:${SYNC_TOKEN}@github.com/${OTHER}.git" there
+          rsync -a --delete --exclude '.git/' --exclude 'README.md' here/ there/
+          cd there
+          git config user.name "study-suite-sync"
+          git config user.email "study-suite-sync@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Already in sync."; exit 0; fi
+          git commit -m "[sync] from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}: $(git -C ../here log -1 --format=%s)"
+          git push origin HEAD:main

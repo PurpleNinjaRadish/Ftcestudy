@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Doom Scroll Study settings</title><link rel="stylesheet" href="pages.css"></head>
+<body><div class="wrap">
+<h1>Doom Scroll Study settings</h1>
+<p class="mute">Every few minutes of scrolling, you answer FTCE practice questions before the feed comes back.</p>
+
+<div class="card" id="pinGate" hidden>
+ <h2>Locked</h2><p class="small mute">Enter the PIN to change settings.</p>
+ <div class="row"><input id="pinTry" type="password" inputmode="numeric" aria-label="PIN"><button class="go" id="unlock">Unlock</button></div>
+ <p class="msg" id="pinMsg"></p>
+</div>
+
+<div id="form">
+<div class="card"><h2>Mode</h2>
+ <label><input type="radio" name="mode" value="strict"> <span><b>Strict</b>: the feed is blocked until you answer. No delays.</span></label>
+ <label><input type="radio" name="mode" value="passive"> <span><b>Passive</b>: you can delay once for 30 minutes. After that, everything you owe has to be done before you can scroll.</span></label>
+</div>
+<div class="card"><h2>Timing</h2>
+ <div class="row">Every <input id="minMin" type="number" min="1" max="60" style="width:70px"> to <input id="maxMin" type="number" min="1" max="60" style="width:70px"> minutes of scrolling</div>
+ <div class="row" style="margin-top:8px">ask <input id="perMin" type="number" min="1" max="5" style="width:70px"> to <input id="perMax" type="number" min="1" max="5" style="width:70px"> questions</div>
+ <div class="row" style="margin-top:8px">Delay length <input id="snoozeMin" type="number" min="5" max="120" style="width:70px"> minutes · Most owed at once <input id="maxDebt" type="number" min="3" max="50" style="width:70px"></div>
+</div>
+<div class="card"><h2>Sites</h2><div id="sites"></div><p class="small mute">On YouTube only Shorts is blocked; regular videos are left alone.</p></div>
+<div class="card"><h2>PIN lock</h2><p class="small mute">Optional. With a PIN set, nobody can change settings, switch to passive mode, or clear owed questions without it. Use it on students' devices.</p>
+ <div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="New PIN (blank = none)" aria-label="New PIN"></div></div>
+<div class="row" style="margin-top:12px"><button class="go" id="save">Save settings</button><span class="msg" id="saveMsg"></span></div>
+
+<div class="card"><h2>Question deck</h2><p id="deckInfo" class="mute"></p>
+ <p class="small">Import a deck from Study Time (Library → Export deck for blockers), a JSON file, or a CSV with <code>question,A,B,C,D,answer,explanation,subtest</code>.</p>
+ <input type="file" id="deckFile" accept=".json,.csv">
+ <textarea id="deckText" rows="4" placeholder="…or paste the deck JSON here" style="margin-top:8px" aria-label="Deck JSON"></textarea>
+ <div class="row" style="margin-top:8px"><button id="importBtn">Import pasted deck</button><button id="starterBtn">Use starter deck</button></div>
+ <p class="msg" id="deckMsg"></p>
+</div>
+<div class="card"><h2>Progress</h2><p id="stats" class="mute"></p>
+ <div class="row"><button id="clearBtn">Clear owed questions</button><button id="testBtn">Test a break now</button></div>
+ <p class="small mute">"Test a break now" adds a checkpoint right away so you can see the break on a feed.</p></div>
+</div>
+</div><script src="options.js"></script></body></html>

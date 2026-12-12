@@ -1,0 +1,162 @@
+{
+ "format": "doomscroll-deck-v1",
+ "name": "Starter set (sample)",
+ "questions": [
+  {
+   "id": "s1",
+   "q": "Which sentence uses correct subject-verb agreement?",
+   "choices": [
+    "The list of supplies are on the desk.",
+    "The list of supplies is on the desk.",
+    "The lists of supplies is on the desk.",
+    "The list of supply are on the desk."
+   ],
+   "answer": 1,
+   "explanation": "The subject is \"list,\" which is singular, so the verb is \"is.\"",
+   "subtest": "ELS"
+  },
+  {
+   "id": "s2",
+   "q": "Which word correctly completes the sentence? The new schedule will ___ every class in the school.",
+   "choices": [
+    "affect",
+    "effect",
+    "effects",
+    "affection"
+   ],
+   "answer": 0,
+   "explanation": "\"Affect\" is the verb meaning to influence. \"Effect\" is usually a noun.",
+   "subtest": "ELS"
+  },
+  {
+   "id": "s3",
+   "q": "Which sentence uses parallel structure?",
+   "choices": [
+    "She likes reading, writing, and to paint.",
+    "She likes reading, writing, and painting.",
+    "She likes to read, writing, and painting.",
+    "She likes read, write, and painting."
+   ],
+   "answer": 1,
+   "explanation": "All three items use the same -ing form.",
+   "subtest": "ELS"
+  },
+  {
+   "id": "s4",
+   "q": "A class has 12 boys and 18 girls. What fraction of the class is boys?",
+   "choices": [
+    "2/5",
+    "2/3",
+    "3/5",
+    "1/2"
+   ],
+   "answer": 0,
+   "explanation": "12 out of 30 students. 12/30 simplifies to 2/5.",
+   "subtest": "Math"
+  },
+  {
+   "id": "s5",
+   "q": "If 3x + 7 = 22, what is x?",
+   "choices": [
+    "3",
+    "5",
+    "7",
+    "15"
+   ],
+   "answer": 1,
+   "explanation": "Subtract 7 to get 3x = 15, then divide by 3.",
+   "subtest": "Math"
+  },
+  {
+   "id": "s6",
+   "q": "A rectangle is 8 cm long and 5 cm wide. What is its area?",
+   "choices": [
+    "13 sq cm",
+    "26 sq cm",
+    "40 sq cm",
+    "45 sq cm"
+   ],
+   "answer": 2,
+   "explanation": "Area = length x width = 8 x 5 = 40. 26 is the perimeter, a common trap.",
+   "subtest": "Math"
+  },
+  {
+   "id": "s7",
+   "q": "A $40 book is 25% off. What is the sale price?",
+   "choices": [
+    "$10",
+    "$15",
+    "$30",
+    "$35"
+   ],
+   "answer": 2,
+   "explanation": "25% of 40 is 10. 40 - 10 = 30. $10 is the discount, not the price.",
+   "subtest": "Math"
+  },
+  {
+   "id": "s8",
+   "q": "An author is most likely writing to persuade when the author",
+   "choices": [
+    "lists events in time order",
+    "urges readers to take an action",
+    "describes a setting in detail",
+    "tells a story with characters"
+   ],
+   "answer": 1,
+   "explanation": "Persuasive writing tries to get the reader to believe or do something.",
+   "subtest": "Reading"
+  },
+  {
+   "id": "s9",
+   "q": "\"The principal was adamant: no phones in class, no exceptions.\" In this sentence, adamant most nearly means",
+   "choices": [
+    "unsure",
+    "firm",
+    "angry",
+    "quiet"
+   ],
+   "answer": 1,
+   "explanation": "\"No exceptions\" is the context clue that shows a firm position.",
+   "subtest": "Reading"
+  },
+  {
+   "id": "s10",
+   "q": "A teacher wants to check understanding in the middle of a lesson before moving on. What is the BEST choice?",
+   "choices": [
+    "A unit test",
+    "A quick formative check, like an exit ticket or whiteboard response",
+    "The report card grade",
+    "Last year's state test scores"
+   ],
+   "answer": 1,
+   "explanation": "A formative check gives fast information during learning.",
+   "subtest": "PEd"
+  },
+  {
+   "id": "s11",
+   "q": "A student's IEP says the student gets extended time on tests. What should the teacher do?",
+   "choices": [
+    "Give the extended time as written in the IEP",
+    "Decide on test day whether it is needed",
+    "Give extended time only on hard tests",
+    "Ask classmates if it is fair"
+   ],
+   "answer": 0,
+   "explanation": "An IEP is a legal document. Accommodations must be followed as written.",
+   "subtest": "PEd"
+  },
+  {
+   "id": "s12",
+   "q": "Which action should a teacher take FIRST when a new English learner joins the class?",
+   "choices": [
+    "Find out the student's English proficiency level",
+    "Send the student to the office",
+    "Give the same test as everyone with no supports",
+    "Wait a month before planning"
+   ],
+   "answer": 0,
+   "explanation": "Start with data: knowing the proficiency level guides every support you plan.",
+   "subtest": "PEd"
+  }
+ ]
+}

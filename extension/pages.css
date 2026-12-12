@@ -1,0 +1,18 @@
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0d3b45;color:#f4fbf9;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2{margin:0 0 8px;line-height:1.1}h1{font-size:24px}h2{font-size:18px}
+.wrap{max-width:640px;margin:0 auto;padding:18px}
+.card{background:#134e5a;border-radius:16px;padding:16px;margin-top:12px}
+.mute{color:#a7d3cd}.small{font-size:13px}
+.big{font-size:40px;font-weight:800;color:#ffd166;line-height:1}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+button{border:0;border-radius:14px;min-height:44px;padding:10px 16px;font:700 15px system-ui,sans-serif;cursor:pointer;background:#1b6371;color:#f4fbf9}
+button.go{background:#ff6b4a;color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+input,select,textarea{font:inherit;color:inherit;background:#0f4652;border:2px solid #1b6371;border-radius:10px;padding:8px 10px;min-height:42px}
+textarea{width:100%}
+label{display:flex;gap:8px;align-items:center;margin:6px 0}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0}
+.msg{color:#ffd166;font-weight:700}

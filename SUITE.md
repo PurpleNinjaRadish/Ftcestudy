@@ -1,0 +1,86 @@
+# Study Suite: FTCE Study + StudyLock (shared docs)
+
+One codebase, two apps:
+
+| | **FTCE Study** | **StudyLock** (parental control fork) |
+| --- | --- | --- |
+| Who it's for | You, studying for the FTCE | Students, set up by a parent |
+| Study content | Study Time (cards, read aloud, quizzes, essay sprints…) from your own documents, plus AI questions from your notes | AI practice questions written from what the **school or parent assigned** (paste text or snap a worksheet photo) |
+| Doomscroll mode (feed blocking) | **Optional.** Turn it on when you want help focusing | **Always on** |
+| Default rules | Practice breaks (strict or passive) | Screen time credits: apps stay locked until time is earned |
+| Android app id / iOS bundle | `com.mrt.ftcestudy` | `com.mrt.studylock` |
+
+## How "update one, update the other" works
+
+The code lives in two GitHub repos that hold the **same shared code**:
+
+- **[Ftcestudy](https://github.com/PurpleNinjaRadish/Ftcestudy)** builds FTCE Study.
+- **[Doomscroll](https://github.com/PurpleNinjaRadish/Doomscroll)** builds StudyLock.
+
+When you push to `main` in either repo, the **Sync** workflow copies everything except `README.md` to the other repo, and that repo then builds its own app. Sync commits are tagged `[sync]` so they don't bounce back. Edit in one repo at a time, and pull before you start, because the newest push wins.
+
+**One-time setup:** create a fine-grained GitHub token with *Contents: Read and write* on both repos. Add it as an Actions secret named `SYNC_TOKEN` in **both** repos (Settings → Secrets and variables → Actions). Until then, each repo still builds, but changes aren't copied.
+
+Inside the code:
+
+```
+study-suite/
+  web/index.html        Study Time. The SAME file is the published web app AND the FTCE Study app's Study Time tab
+  android/app/src/main  ALL Android code, shared by both apps
+  ios/App, ios/Shared   ALL iPhone code, shared by both apps (StudyLock is compiled with a FAMILY flag)
+  extension/            Chrome extension (Doomscroll mode for computers)
+  .github/workflows     Builds both Android apps and checks both iPhone apps on every push
+```
+
+- The only differences between the apps are a few settings: name, app id, default mode, and whether the blocker can be switched off (`BuildConfig.FAMILY` on Android, `#if FAMILY` on iPhone). Every feature and fix goes into the shared code, so the next build of **both** apps has it.
+- On Android, both APKs come out of one build: `gradle assembleFtceDebug assembleFamilyDebug`. On iPhone, one Xcode project has two schemes: **FTCEStudy** and **StudyLock**.
+- To update Study Time, edit `web/index.html`. Republish that file as the web app, and the next FTCE Study build bundles the same file.
+- Inside the FTCE Study app, Study Time **syncs its questions to Doomscroll mode automatically** whenever documents are added or removed.
+
+## AI practice from assignments
+
+Settings (behind the parent PIN in StudyLock) → **Assignments**:
+
+1. Enter a title, subject, who assigned it (School or Parent), and the grade.
+2. Paste the assignment, reading passage or notes, and/or **add a photo of the worksheet**.
+3. Tap **Generate practice**. AI writes 3–25 new multiple-choice questions that practice the same skills at that grade level, each with a short explanation.
+4. Practice and practice breaks use every assignment that is **turned on**. Turn old ones off when the class moves on.
+
+**AI provider:** the parent adds their own API key under **AI question writer**: Google Gemini (a free key from Google AI Studio), Anthropic Claude, or OpenAI. The default models are `gemini-flash-latest`, `claude-haiku-5-5` and `gpt-5.4-mini`; type another model name if a provider renames them. Only the assignment text and photo are sent to that provider. Progress, answers and settings stay on the phone.
+
+## The rules (both apps)
+
+- **Practice breaks:** every 5–10 minutes in a blocked app, 1–3 questions are owed and the app is covered until they're answered. *Strict*: no delays. *Passive*: one 30-minute delay, and when it ends everything owed (skipped ones included) must be done.
+- **Screen time credits:** apps stay locked until time is earned. The parent sets the minutes per correct answer (default 3), free minutes per day, the daily earning cap, and can give a bonus.
+- **Wrong answers** count only after the explanation has been on screen for 5 seconds.
+- **Parent PIN** locks the settings, rules, assignments and AI key.
+
+## Android (`android/`)
+
+**Build:** push to GitHub. The **Build Android APK** workflow builds this repo's app: **FTCE-Study-apk** in Ftcestudy, **StudyLock-apk** in Doomscroll, under the run's Artifacts. Or open `android/` in Android Studio or Antigravity and pick the `ftceDebug` or `familyDebug` build variant.
+
+**Install:** install the APK → open it → **Open Accessibility settings** → turn the app on. On Android 13+, if the switch is greyed out: **Open App info** → ⋮ → **Allow restricted settings**. In FTCE Study, Doomscroll mode stays off until you switch it on.
+
+**Emulator:** use a Google Play or Google APIs image. Drag the APK onto it, turn on the accessibility service, and test with YouTube (untick "Shorts only") or Instagram. Use 1–1 minute timing, or credits mode with 0 free minutes, to see a lock right away. AI generation needs internet in the emulator and a key.
+
+**Students' phones:** the PIN stops settings changes. To stop the app from being removed or the accessibility service from being turned off, manage the phone with Google Family Link.
+
+## iPhone (`ios/`)
+
+Native SwiftUI with Apple's Screen Time frameworks. Each app has three extensions: a monitor (relocks apps), the "Study time" shield, and the shield buttons ("Study now" sends a notification that opens the app).
+
+**Needs:** a Mac with Xcode 15+ and an Apple Developer account ($99/year). To share through TestFlight or the App Store, request **Family Controls (Distribution)** from Apple for each app *and* each of its 3 extensions (8 requests for both apps). Expect weeks.
+
+**Build:** `brew install xcodegen`, then `cd ios && xcodegen`. Open `StudySuite.xcodeproj` and set your Team on the 8 targets. If Xcode complains, change the bundle ids and app groups (`group.com.mrt.ftcestudy`, `group.com.mrt.studylock` in `project.yml` and `Shared/Shared.swift`) to your own. The **Build iOS** workflow compiles both apps for the Simulator on every push.
+
+**Simulator:** real app locking only works on an iPhone. The Today/Doomscroll tab has a **Simulator demo** fake feed that runs the same rules. Study Time, assignments, AI generation, credits, the PIN and deck import all work in the Simulator.
+
+**Real iPhone:** Settings/Parent tab → choose **My child (Family Sharing)** or **Me** → **Allow Screen Time access** → **Choose apps** → set rules and a PIN → **Save and start**. On a child's iPhone, the app can't be deleted without parent approval.
+
+## Chrome extension (`extension/`)
+
+`chrome://extensions` → Developer mode → **Load unpacked** → pick `extension`. Settings set the mode, timing, sites and PIN, and import the deck (Study Time → Library → **Copy deck**). It covers practice breaks; screen time credits and AI assignments are in the phone apps.
+
+## iPhone shortcut (no Mac needed, soft)
+
+Shortcuts → Automation → App → pick the feed apps → Is Opened → Run Immediately → **Open URLs** with your Study Time link + `#quick`. It opens 3 quick questions. It can be swiped away.

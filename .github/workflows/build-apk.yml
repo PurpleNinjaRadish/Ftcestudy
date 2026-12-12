@@ -1,0 +1,31 @@
+name: Build Android APK
+# Shared by both repos. Ftcestudy builds FTCE Study; Doomscroll builds StudyLock.
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", "web/**", ".github/workflows/build-apk.yml"]
+  workflow_dispatch: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      FLAVOR: ${{ contains(github.repository, 'ftcestudy') && 'ftce' || 'family' }}
+      APP: ${{ contains(github.repository, 'ftcestudy') && 'FTCE-Study' || 'StudyLock' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+      - name: Build ${{ env.APP }}
+        working-directory: android
+        run: |
+          TASK="assemble$(echo ${FLAVOR:0:1} | tr a-z A-Z)${FLAVOR:1}Debug"
+          gradle "$TASK" --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP }}-apk
+          path: android/app/build/outputs/apk/${{ env.FLAVOR }}/debug/*.apk

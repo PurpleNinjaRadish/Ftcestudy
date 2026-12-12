@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Doom Scroll Study",
+  "version": "1.0.0",
+  "description": "Every 5-10 minutes of scrolling Instagram, X, YouTube Shorts or TikTok, answer 1-3 FTCE practice questions before you can keep going.",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Doom Scroll Study" },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.instagram.com/*",
+        "*://*.x.com/*",
+        "*://*.twitter.com/*",
+        "*://*.youtube.com/*",
+        "*://*.tiktok.com/*",
+        "*://*.facebook.com/*",
+        "*://*.reddit.com/*"
+      ],
+      "js": ["quiz.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
