@@ -11,6 +11,6 @@ Turn on **Doomscroll mode** when you need help focusing. Every few minutes in In
 | `ios/` | iPhone app (scheme **FTCEStudy**) |
 | `extension/` | Chrome extension for Doomscroll mode on a computer |
 
-**Get the APK:** Actions → **Build Android APK** → latest run → **FTCE-Study-apk**.
+**Install on Android:** on your phone, tap **[Download FTCE-Study.apk](https://github.com/PurpleNinjaRadish/Ftcestudy/releases/latest/download/FTCE-Study.apk)** and open it. Every push to `main` updates this link.
 
 This repo shares its code with **[Doomscroll](https://github.com/PurpleNinjaRadish/Doomscroll)**, which builds the parental-control app StudyLock. Pushes here are copied there automatically (only this README differs). Setup, testing and the sync token are explained in **[SUITE.md](SUITE.md)**.

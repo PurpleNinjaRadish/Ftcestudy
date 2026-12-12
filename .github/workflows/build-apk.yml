@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to publish the APK as a release download
     env:
       FLAVOR: ${{ contains(github.repository, 'ftcestudy') && 'ftce' || 'family' }}
       APP: ${{ contains(github.repository, 'ftcestudy') && 'FTCE-Study' || 'StudyLock' }}
@@ -29,3 +31,12 @@ jobs:
         with:
           name: ${{ env.APP }}-apk
           path: android/app/build/outputs/apk/${{ env.FLAVOR }}/debug/*.apk
+      - name: Publish the APK as a direct download (release "latest")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/$FLAVOR/debug/*.apk "$APP.apk"
+          gh release view latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create latest -R "$GITHUB_REPOSITORY" --target main --title "$APP (latest build)" \
+              --notes "Built automatically from main. On your Android phone, download $APP.apk and open it to install."
+          gh release upload latest "$APP.apk" --clobber -R "$GITHUB_REPOSITORY"
