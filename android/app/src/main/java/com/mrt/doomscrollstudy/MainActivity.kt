@@ -29,6 +29,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Report.installCrashHandler(this)
         store = Store(this)
         window.statusBarColor = Ui.BG
         window.navigationBarColor = Ui.BG
@@ -79,7 +80,41 @@ class MainActivity : Activity() {
         }
         if (store.blockerOn) statusCard(col)
         col.addView(Ui.button(this, "Practice now", true) { openPractice() }, Ui.lp(this, 12))
-        if (store.pinHash.isNotEmpty() && !unlocked) lockCard(col) else settings(col)
+        val parentView = !(store.pinHash.isNotEmpty() && !unlocked)
+        if (parentView || !family) crashCard(col)
+        if (parentView) settings(col) else lockCard(col)
+        if (parentView || !family) reportCard(col)
+    }
+
+    // ---- beta problem reports (see Report.kt) ----
+    private fun crashCard(col: LinearLayout) {
+        val t = Report.lastCrash(this)
+        if (t.isEmpty()) return
+        val c = Ui.card(this)
+        c.addView(Ui.text(this, "The app closed unexpectedly", 20f, true, Ui.SUN))
+        c.addView(Ui.text(this, "${Report.APP_NAME} closed by itself last time. Sending a report helps get it fixed. It includes the technical error only.", 14f, color = Ui.MUTE))
+        c.addView(Ui.row(this,
+            Ui.button(this, "Report it", true) { Report.clearCrash(this); startActivity(Intent(this, ReportActivity::class.java).putExtra("crash", t)) },
+            Ui.button(this, "Not now") { Report.clearCrash(this); render() }), Ui.lp(this, 8))
+        col.addView(c, Ui.lp(this, 12))
+    }
+
+    private fun reportCard(col: LinearLayout) {
+        val c = Ui.card(this)
+        c.addView(Ui.text(this, "Beta: report a problem", 20f, true))
+        c.addView(Ui.text(this, "Something not working, a wrong answer, or an idea? Reports go to the app's issue list on GitHub.", 14f, color = Ui.MUTE))
+        c.addView(Ui.button(this, "Report a problem") { startActivity(Intent(this, ReportActivity::class.java)) }, Ui.lp(this, 8))
+        val h = Report.history(this)
+        if (h.length() > 0) {
+            c.addView(Ui.text(this, "Your reports", 15f, true), Ui.lp(this, 10))
+            for (i in 0 until minOf(h.length(), 5)) {
+                val r = h.getJSONObject(i)
+                c.addView(Ui.text(this, "#${r.optInt("n")} ${r.optString("title").removePrefix("[Beta] ")}", 14f, color = Ui.SEA).apply {
+                    setOnClickListener { Report.open(this@MainActivity, r.optString("url")) }
+                })
+            }
+        }
+        col.addView(c, Ui.lp(this, 14))
     }
 
     private fun statusCard(col: LinearLayout) {

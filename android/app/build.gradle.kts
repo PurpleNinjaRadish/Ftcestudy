@@ -11,6 +11,8 @@ android {
         targetSdk = 34
         versionCode = 2
         versionName = "2.0"
+        // Commit the APK was built from, shown in problem reports.
+        buildConfigField("String", "BUILD", "\"${(System.getenv("GITHUB_SHA") ?: "dev").take(7)}\"")
     }
     buildFeatures { buildConfig = true }
 

@@ -3,7 +3,7 @@ import SwiftUI
 import WebKit
 
 /// FTCE Study: the same Study Time web app that is published online (web/index.html), bundled offline.
-/// Messages from the page ("dsNative"): importDeck, fetch (official FTCE pages only) and ai.
+/// Messages from the page ("dsNative"): importDeck, fetch (official FTCE pages only), ai, and report / diag / openUrl for beta problem reports.
 struct StudyTimeView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -66,6 +66,16 @@ struct StudyTimeView: UIViewRepresentable {
                     do { let t = try await Ai.complete(payload); self?.reply(web, "dsNativeAi", id, true, t) }
                     catch { self?.reply(web, "dsNativeAi", id, false, error.localizedDescription) }
                 }
+            // beta problem reports (see Report.swift)
+            case "report":
+                Task { [weak self] in
+                    let answer = await Reporter.sendJSON(payload)
+                    self?.reply(web, "dsNativeFetched", id, true, answer)
+                }
+            case "diag":
+                reply(web, "dsNativeFetched", id, true, Reporter.diagJSON())
+            case "openUrl":
+                if let u = URL(string: payload) { Reporter.open(u) }
             default: break
             }
         }

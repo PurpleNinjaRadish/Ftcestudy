@@ -36,6 +36,7 @@ struct ParentView: View {
     @State private var provider = Prefs.aiProvider
     @State private var aiKey = ""
     @State private var aiModel = Prefs.aiModel
+    @State private var showReport = false
 
     var body: some View {
         NavigationView {
@@ -121,7 +122,13 @@ struct ParentView: View {
                     }
                 }
                 if !note.isEmpty { Section { Text(note).foregroundColor(.dsSun) } }
+                if unlocked || !Flavor.family {
+                    Section(header: Text("Beta"), footer: Text("Something not working, a wrong answer, or an idea? Reports go to the app's issue list on GitHub.")) {
+                        Button("Report a problem") { showReport = true }
+                    }
+                }
             }
+            .sheet(isPresented: $showReport) { ReportView() }
             .navigationTitle(Flavor.family ? "Parent settings" : "Settings")
             .onChange(of: photoItem) { item in
                 guard let item else { return }

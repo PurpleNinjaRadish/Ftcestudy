@@ -39,6 +39,7 @@ class BlockerService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        Report.installCrashHandler(this)
         store = Store(this)
         ime = try {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).enabledInputMethodList.map { it.packageName }.toSet()

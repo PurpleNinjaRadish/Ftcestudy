@@ -1,0 +1,4 @@
+{
+  "relay": "",
+  "about": "Web app URL of the beta report relay (tools/report-relay). Empty = the apps open GitHub's issue form instead, which needs a GitHub account. The apps read this file each time someone sends a report, so changing it needs no new build."
+}

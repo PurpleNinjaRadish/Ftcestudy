@@ -30,6 +30,7 @@ class StudyTimeActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Report.installCrashHandler(this)
         window.statusBarColor = Ui.BG
         window.navigationBarColor = Ui.BG
         val store = Store(this)
@@ -106,6 +107,29 @@ class StudyTimeActivity : Activity() {
 
         @JavascriptInterface
         fun stopSpeak() { runOnUiThread { tts?.stop() } }
+
+        // ---- beta problem reports (see Report.kt) ----
+        @JavascriptInterface
+        fun diag(): String = Report.diag(this@StudyTimeActivity, store).toString()
+
+        @JavascriptInterface
+        fun lastCrash(): String = Report.lastCrash(this@StudyTimeActivity)
+
+        @JavascriptInterface
+        fun clearCrash() = Report.clearCrash(this@StudyTimeActivity)
+
+        /** Opens a GitHub page (the filled-in issue form or a filed report) in the browser. */
+        @JavascriptInterface
+        fun openUrl(url: String) { runOnUiThread { Report.open(this@StudyTimeActivity, url) } }
+
+        /** Files a report through the relay; answers through window.dsNativeFetched(id, ok, json). */
+        @JavascriptInterface
+        fun reportStart(id: String, json: String) {
+            Thread {
+                try { reply("dsNativeFetched", id, true, Report.send(JSONObject(json)).toString()) }
+                catch (e: Exception) { reply("dsNativeFetched", id, false, e.message ?: "Could not send the report") }
+            }.start()
+        }
     }
 
     @Deprecated("Back navigates inside Study Time first")

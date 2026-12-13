@@ -110,3 +110,21 @@ It is the same app as the phone apps' study screen, plus:
 - **AI:** the student's own key (Gemini, Claude or OpenAI), saved only in that browser, called directly from the device. Still marked AI.
 - **Read aloud:** the device's built-in voice.
 - **Practice breaks on iPhone:** a Shortcuts automation that opens `…/Ftcestudy/#quick` when a social app opens.
+
+## Beta problem reports → GitHub Issues
+
+Both apps have **Report a problem** (FTCE Study: on every question, after answering, per Library source, on
+competency pages, Me, and when an error happens; StudyLock and Doomscroll mode: the settings screen).
+The report shows exactly what will be posted, then:
+
+- **Send report** (no GitHub account): goes to the relay in `tools/report-relay` (Google Apps Script), which files
+  the issue with a token only it holds. Turned on by putting its URL in `report-config.json`; the apps read that file
+  at send time, so no rebuild is needed. FTCE Study reports go to Ftcestudy, StudyLock reports to Doomscroll.
+- **Post it on GitHub instead**: opens `.github/ISSUE_TEMPLATE/beta-report.yml` filled in (needs a GitHub account).
+  This is the only option until the relay is set up.
+
+Attached automatically (can be turned off): app, version and build, device and OS, exam and how much material is
+loaded, current screen, settings, recent errors, and the question or source being reported. Android also saves
+crashes and offers to report them on the next launch. Never attached: names, AI keys, progress, assignments.
+A follow-up email is optional, goes only to the relay and is emailed privately to the developer.
+Labels: `beta` + type (`bug`, `wrong answer`, `content`, `crash`, `enhancement`) + platform (`web`, `android`, `ios`).

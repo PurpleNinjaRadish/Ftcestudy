@@ -21,6 +21,8 @@ The app ships with no FTCE content of its own. Official material is downloaded o
 
 **Use it on iPhone or any browser:** open **[purpleninjaradish.github.io/Ftcestudy](https://purpleninjaradish.github.io/Ftcestudy/)**. In Safari, tap Share → **Add to Home Screen** to use it like an app (works offline, progress stays on the phone). To load the official FTCE material, the app shows how to add the one-tap **FTCE helper** bookmark. AI help in the web app uses the student's own AI key (Me → AI for this web app). Every push to `main` that changes `web/` republishes it.
 
+**Beta testers: report problems from inside the app.** Tap **⚑ Report** on any question, **Answer looks wrong?** after answering, **Read wrong? Report** in the Library, or **Me → Report a problem**. Reports become [issues here](https://github.com/PurpleNinjaRadish/Ftcestudy/issues?q=label%3Abeta), with the app version, device and the question attached (nothing personal). To let testers send without a GitHub account, set up the [report relay](tools/report-relay/README.md).
+
 **Install on Android:** on your phone, tap **[Download FTCE-Study.apk](https://github.com/PurpleNinjaRadish/Ftcestudy/releases/latest/download/FTCE-Study.apk)** and open it. Every push to `main` updates this link.
 
 This repo shares its code with **[Doomscroll](https://github.com/PurpleNinjaRadish/Doomscroll)**, which builds the parental-control app StudyLock. Pushes here are copied there automatically (only this README differs). Setup, testing and the sync token are explained in **[SUITE.md](SUITE.md)**.

@@ -140,6 +140,14 @@ body.running nav,body.onboard nav{display:none}
 @keyframes up{to{top:32%;opacity:0}}
 .conf{position:fixed;top:-12px;width:10px;height:14px;z-index:40;pointer-events:none;animation:fall 1.7s ease-in forwards}
 @keyframes fall{to{transform:translateY(108vh) rotate(720deg)}}
+.nudge{position:fixed;left:12px;right:12px;bottom:84px;z-index:40;background:var(--sun);color:#1b2b2e;border-radius:16px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.nudge span{flex:1;min-width:140px}.nudge button{min-height:38px;padding:6px 12px;background:#1b2b2e;color:#fff}.nudge button.ghost{background:transparent;color:#1b2b2e;border-color:#1b2b2e}
+.rpk{border:0;padding:0;margin:8px 0 12px;display:flex;flex-wrap:wrap;gap:8px}.rpk legend{margin-bottom:6px;padding:0}.rpk label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:14px}.rpk input{width:auto;min-height:0;margin:0;accent-color:#1b2b2e}
+.rpchk{display:flex;gap:10px;align-items:center;margin:10px 0}.rpchk input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--coral)}
+.rprev pre{white-space:pre-wrap;word-break:break-word;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;margin:0;max-height:40vh;overflow:auto}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;border-radius:14px;min-height:44px;padding:10px 16px;background:var(--p2);font-weight:800}a.btn.ghost{background:transparent;border:2px solid var(--p2)}a.btn.big{background:var(--coral);color:#fff}
+.qhead .flag{background:transparent;border:2px solid var(--p2);min-height:34px;padding:2px 10px;font-size:13px;color:var(--mute)}
+#sheet textarea{margin:4px 0 10px}#sheet.report{max-height:90vh}
 </style>
 <nav id="nav"></nav>
 <div id="sheet" hidden role="dialog" aria-modal="true" aria-label="Strategy coach"><div class="wrap" id="sheetIn"></div></div>
@@ -497,8 +505,8 @@ const pend={};let pid=0;
 window.dsNativeFetched=(id,ok,text)=>{const p=pend[id];if(!p)return;delete pend[id];ok?p.ok(text):p.no(new Error(text||'Download failed'))};
 window.dsNativeAi=window.dsNativeFetched;
 function nativeCall(action,payload){return new Promise((ok,no)=>{const id='n'+(++pid);pend[id]={ok,no};
- try{if(window.DSNative){if(action==='fetch')window.DSNative.fetchStart(id,payload);else window.DSNative.aiStart(id,payload)}else IOS.postMessage({action,id,payload})}catch(e){delete pend[id];no(e)}
- setTimeout(()=>{if(pend[id]){delete pend[id];no(new Error('Timed out'))}},action==='fetch'?60000:150000)})}
+ try{if(window.DSNative){if(action==='fetch')window.DSNative.fetchStart(id,payload);else if(action==='report'){if(!window.DSNative.reportStart)throw new Error('Update the app to send reports');window.DSNative.reportStart(id,payload)}else window.DSNative.aiStart(id,payload)}else IOS.postMessage({action,id,payload})}catch(e){delete pend[id];no(e)}
+ setTimeout(()=>{if(pend[id]){delete pend[id];no(new Error('Timed out'))}},action==='fetch'||action==='report'?60000:action==='diag'?3000:150000)})}
 const canDownload=()=>IN_APP;
 /* the plain web version (GitHub Pages): no app bridge and no Claude runtime */
 const HAS_CLAUDE=!!(window.claude&&window.claude.use);
@@ -639,7 +647,8 @@ const ACH=[
  ['sim','Dress Rehearsal','Finish an exam simulation',s=>s.stats.sims>=1],
  ['essay','Essay Pro','5 essay sprints with the full checklist',s=>s.stats.essays>=5],
  ['century','Century','Answer 100 questions right',s=>s.stats.correct>=100],
- ['ready','Competency Ready','80% or better on 20+ questions in one competency',s=>Object.values(s.cst).some(b=>b.a>=20&&b.c/b.a>=.8)]
+ ['ready','Competency Ready','80% or better on 20+ questions in one competency',s=>Object.values(s.cst).some(b=>b.a>=20&&b.c/b.a>=.8)],
+ ['tester','Beta Tester','Send your first problem report',s=>(s.reports||[]).length>=1]
 ].map(([id,n,d,t])=>({id,n,d,t}));
 function checkAch(quiet){S.best=Math.max(S.best||0,streak());const got=[];for(const a of ACH)if(!S.ach[a.id]&&a.t(S)){S.ach[a.id]=dkey();got.push(a)}if(!quiet)got.forEach((a,i)=>setTimeout(()=>toast('New badge: '+a.n),i*1600));save();return got}
 
@@ -965,7 +974,7 @@ function tally(q,ok){R.answered++;S.stats.answered++;const a=S.att[q.id]||(S.att
 function drawQ(q,o={}){R.q=q;R.qo=o;R.qAns=false;R.qStart=Date.now();R.torn=null;
  const strat=!o.noStrat&&(S.set.strat||o.keywords);const comp=findComp(q.ex,q.comp);const ts=qTypes(q);const tk=strat&&!o.sim?trickBadge(trickInfo(q)):'';
  const stem=esc(q.q);const say=sayId(qSpeech(q));
- stage().innerHTML=`<div class="qhead">${kbadge(q.kind,q.sample?'sample question':q.gen?(q.kind==='official'?'built from the guide':'built from your file'):'')}${comp?`<span class="badge">${comp.num?'Comp. '+comp.num+': ':''}${esc(comp.title.slice(0,48))}${comp.title.length>48?'…':''}</span>`:''}${S.focus.length>1?`<span class="badge">${q.ex}</span>`:''}${tk}${spkBtn(say)}</div>${o.head||''}
+ stage().innerHTML=`<div class="qhead">${kbadge(q.kind,q.sample?'sample question':q.gen?(q.kind==='official'?'built from the guide':'built from your file'):'')}${comp?`<span class="badge">${comp.num?'Comp. '+comp.num+': ':''}${esc(comp.title.slice(0,48))}${comp.title.length>48?'…':''}</span>`:''}${S.focus.length>1?`<span class="badge">${q.ex}</span>`:''}${tk}${spkBtn(say)}${o.sim?'':'<button class="flag" data-act="report" data-ctx="q" aria-label="Report a problem with this question">⚑ Report</button>'}</div>${o.head||''}
  ${q.dir?`<p class="small mute" style="margin:6px 0 0">Directions: ${esc(q.dir)}</p>`:''}<p class="stem">${strat?hl(stem):stem}</p>${(q.img||[]).map(u=>/^https:|^data:image/.test(u)?`<img src="${esc(u)}" alt="Image from the official question" onerror="this.remove()">`:'').join('')}
  ${strat&&!o.sim?`<div class="stratbox"><div class="small"><b>Question type:</b> ${ts.map(t=>esc(t.n)).join(', ')} · <b>Try:</b> ${[...new Set(ts.flatMap(t=>t.s))].slice(0,3).map(s=>`<button class="chip" style="min-height:32px;padding:2px 10px;font-size:13px" data-act="stratInfo" data-s="${s}">${STRATS[s].n}</button>`).join(' ')}</div>
   <div class="coachrow"><button data-act="coach" data-k="figure">How would I figure this out?</button><button data-act="coach" data-k="blank">I'm blanking</button><button data-act="coach" data-k="torn">Torn between two</button></div></div>`:''}
@@ -974,7 +983,7 @@ function drawQ(q,o={}){R.q=q;R.qo=o;R.qAns=false;R.qStart=Date.now();R.torn=null
  if(S.set.autoRead)setTimeout(()=>{const b=stage().querySelector('.qhead .spk');if(b&&R&&R.q===q)speak(qSpeech(q),b)},250)}
 function answerQ(i){if(!R||!R.q)return;if(R.torn){tornPick(i);return}if(R.qAns)return;const q=R.q,o=R.qo;
  if(o.sim){o.onSim(i);return}
- R.qAns=true;stopSpeak();const ok=i===q.a;tally(q,ok);
+ R.qAns=true;R.pick=i;stopSpeak();const ok=i===q.a;tally(q,ok);
  $$('#stage .ch').forEach((el,j)=>{if(j===q.a)el.classList.add('right');else if(j===i)el.classList.add('wrong')});
  if(ok){if(o.review){S.errors=S.errors.filter(x=>x!==q.id);S.stats.fixed++;award(3,'review')}else award(2,R.method)}
  save();if(o.onDone)return o.onDone(ok);
@@ -982,7 +991,7 @@ function answerQ(i){if(!R||!R.q)return;if(R.torn){tornPick(i);return}if(R.qAns)r
  $('#fb').innerHTML=`<div class="card" style="border:2px solid ${ok?'var(--sea)':'var(--coral)'}"><p><b class="${ok?'ok':'no'}">${ok?'Correct!':'Not quite.'}</b> ${q.kind==='official'&&q.sample?`The official answer is <b>${LET[q.a]}</b>.`:`The answer is <b>${LET[q.a]}. ${esc(q.ch[q.a])}</b>`}</p>${exp}
   ${S.set.strat?`<p class="small"><b>Strategy that fits:</b> ${STRATS[ts[0].s[0]].n}. ${esc(STRATS[ts[0].s[0]].tip)}</p>`:''}${S.set.strat||!ok?trickHTML(q):''}
   <div class="row">${spkBtn(sayId((ok?'Correct. ':'Not quite. ')+'The answer is '+LET[q.a]+'. '+q.ch[q.a]+'. '+(qExp(q)?.t||'')))}<button class="ghost" data-act="coach" data-k="why">${ok?'Walk me through it':'Why? Coach me'}</button></div></div>
-  <div class="row" style="margin-top:10px"><button class="big" data-act="nextQ">Next</button></div>`;$('#fb .big').focus()}
+  <div class="row" style="margin-top:10px;justify-content:space-between"><button class="big" data-act="nextQ">Next</button><button class="ghost" data-act="report" data-ctx="q" data-kind="question">Answer looks wrong?</button></div>`;$('#fb .big').focus()}
 
 /* ---- coach sheet ---- */
 function openCoach(kind){if(!R||!R.q)return;$$('.toast').forEach(t=>t.remove());const q=R.q,comp=findComp(q.ex,q.comp),e=EX(q.ex);S.coachUses++;save();
@@ -1084,6 +1093,147 @@ function doSpin(daily){if(spinning)return;spinning=true;const ess=S.focus.some(c
  const seg=360/METHODS.length,center=(i+.5)*seg+(Math.random()-.5)*(seg-12);wrot+=1800+(((-center-wrot)%360)+360)%360;const el=$('#wheel');if(el)el.style.transform=`rotate(${wrot}deg)`;S.stats.spins++;
  setTimeout(()=>{spinning=false;closeModal();toast('The wheel picked '+METHODS[i].n+'!');startRun(METHODS[i].id,daily?{len:sessLen()}:{})},matchMedia('(prefers-reduced-motion: reduce)').matches?400:3500)}
 
+const ACT={};
+/* ================= beta problem reports → GitHub Issues =================
+   Students report a problem from any screen. With the report relay set up (report-config.json), the report is filed
+   for them with no GitHub account; otherwise it opens GitHub's issue form, filled in. Reports are public, so the
+   app shows the exact text first and never adds personal data (no names, keys, progress or contact details). */
+const BUILD='__BUILD__';const BUILD_ID=/^[0-9a-f]{7,40}$/.test(BUILD)?BUILD.slice(0,7):'dev';
+const GH_REPO='PurpleNinjaRadish/Ftcestudy';
+const REPORT_CFG=`https://raw.githubusercontent.com/${GH_REPO}/main/report-config.json`;
+const RKINDS=[['bug',"Something isn't working"],['question','A question or answer is wrong'],['content','Study material was read wrong'],['crash','The app froze or closed'],['idea','Idea or request']];
+const RK_SHORT={bug:'Bug',question:'Wrong answer',content:'Material',crash:'Crash',idea:'Idea'};
+const RK_PH={bug:'What were you doing, and what went wrong?',question:'Which answer looks wrong, and why?',content:'What looks wrong? For example: cut-off text, mixed-up choices, missing questions.',crash:'What were you doing right before it froze or closed?',idea:'What would make the app better for you?'};
+const ERRLOG=(()=>{try{return JSON.parse(sessionStorage.getItem('ftceErr')||'[]')}catch(e){return []}})();
+let errNudged=false,RP=null,RCFG=null;
+function logErr(m){ERRLOG.push({t:new Date().toTimeString().slice(0,8),m:String(m||'Error').slice(0,300)});while(ERRLOG.length>8)ERRLOG.shift();
+ try{sessionStorage.setItem('ftceErr',JSON.stringify(ERRLOG))}catch(e){}
+ if(!errNudged&&S&&S.onboarded&&!(RP&&!$('#sheet').hidden)){errNudged=true;nudge('Something went wrong.','Report it',()=>openReport({kind:'bug'}))}}
+addEventListener('error',e=>{if(e.message)logErr(e.message+(e.lineno?` (line ${e.lineno}:${e.colno||0})`:''))});
+addEventListener('unhandledrejection',e=>logErr('Unhandled: '+((e.reason&&e.reason.message)||e.reason)));
+function nudge(msg,label,fn){$$('.nudge').forEach(n=>n.remove());const n=document.createElement('div');n.className='nudge';n.setAttribute('role','status');
+ n.innerHTML=`<span>${esc(msg)}</span>`;const b=document.createElement('button');b.textContent=label;b.onclick=()=>{n.remove();fn()};n.appendChild(b);
+ const x=document.createElement('button');x.className='ghost';x.textContent='Not now';x.onclick=()=>n.remove();n.appendChild(x);document.body.appendChild(n);setTimeout(()=>n.remove(),12000)}
+
+function platformInfo(){const ua=navigator.userAgent;const plat=window.DSNative?'android':IOS?'ios':'web';
+ const dev=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)||(isIOS&&!/iPhone/.test(ua))?'iPad':/Android/.test(ua)?'Android':/CrOS/.test(ua)?'Chromebook':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows':/Linux/.test(ua)?'Linux':'device';
+ const osv=((ua.match(/OS (\d+[_\d]*) like Mac/)||[])[1]||'').replace(/_/g,'.')||(ua.match(/Android ([\d.]+)/)||[])[1]||'';
+ const br=/Edg\//.test(ua)?'Edge':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'browser';
+ const where=plat==='android'?'Android app':plat==='ios'?'iPhone app':HAS_CLAUDE?'Claude artifact':STANDALONE?'web, Home Screen app':'web';
+ return {plat,dev,osv,br,label:`FTCE Study · ${where} · ${dev}${osv?' '+osv:''}${plat==='web'?' · '+br:''}`}}
+const nativeDiag=async()=>{if(!IN_APP)return null;try{return JSON.parse(window.DSNative?(window.DSNative.diag?window.DSNative.diag():'null'):await nativeCall('diag',''))}catch(e){return null}};
+function aiState(){return IN_APP?'app AI key (set in Doomscroll settings)':HAS_CLAUDE?'Claude':webAiCfg().key?'own key: '+(webAiCfg().p||'gemini'):'not set up'}
+async function reportDiag(){const p=platformInfo(),nat=await nativeDiag();
+ const ex=S.focus.map(c=>{const L=LIB[c]||{},e=EX(c);return `${c} ${e?e.n:''}: ${(L.comps||[]).length} competencies, ${(L.qs||[]).filter(q=>q.sample).length} official sample questions, ${(L.qs||[]).length} questions in all, ${(L.sources||[]).length} sources`});
+ const d=[`- **App:** ${p.label} · build ${nat&&nat.build?nat.version+' ('+nat.build+')':BUILD_ID}`,
+  `- **Screen:** ${cur}${R&&!R.ended?' · '+R.method:''} · ${innerWidth}×${innerHeight}${navigator.onLine===false?' · offline':''}`,
+  `- **Exam${ex.length>1?'s':''}:** ${ex.join('; ')||'none picked'}`,
+  `- **Settings:** strategies ${S.set.strat?'on':'off'}, auto read-aloud ${S.set.autoRead?'on':'off'}, ${S.set.multi?'several exams':'one exam'}, own material ${S.set.useMine?'on':'off'}, AI practice ${S.set.useAI?'on':'off'}, AI: ${aiState()}`];
+ if(nat)Object.entries(nat).filter(([k])=>!['build','version','app'].includes(k)).forEach(([k,v])=>d.push(`- **${k}:** ${String(v).slice(0,200)}`));
+ if(ERRLOG.length)d.push('- **Recent errors:**\n'+ERRLOG.map(e=>`  - ${e.t} ${e.m}`).join('\n'));
+ return d}
+function cutT(s,n){s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n)+'…':s}
+function qBlock(q){const off=q.kind==='official',n=off?160:500,comp=findComp(q.ex,q.comp),src=((LIB[q.ex]||{}).sources||[]).find(s=>s.id===q.src);
+ return [`- **Question:** ${q.id} · ${q.sample?'official sample question':q.gen?'built by the app from '+(off?'the official guide':'a file'):q.kind==='ai'?'AI-generated':'from a file'} · exam ${q.ex}`,
+  comp?`- **Competency:** ${comp.num?comp.num+'. ':''}${cutT(comp.title,120)}`:'',
+  src?`- **Source:** ${cutT(src.name,100)}${src.url?' ('+src.url+')':''}`:'',
+  q.dir?`- **Directions:** ${cutT(q.dir,off?120:300)}`:'',
+  `- **Question text:** ${cutT(q.q,n)}`,
+  ...q.ch.map((c,i)=>`  - ${LET[i]}. ${cutT(c,off?90:200)}${i===q.a?' ← answer key':''}${R&&R.q===q&&R.qAns&&R.pick===i?' ← student picked':''}`)].filter(Boolean).join('\n')}
+function srcBlock(c,s){return [`- **File or page:** ${cutT(s.name,120)}${s.url?' ('+s.url+')':''} · exam ${c}`,`- **Marked as:** ${({official:'official FTCE',mine:'own material',ai:'AI'})[s.kind]||s.kind}`,`- **Read as:** ${s.n.q||0} questions, ${s.n.k||0} passages, ${s.n.c||0} cards${s.n.comps?', '+s.n.comps+' competencies':''}`].join('\n')}
+
+async function reportCfg(){if(RCFG)return RCFG;if(HAS_CLAUDE)return {relay:''};
+ try{const r=await fetch(REPORT_CFG+'?t='+Date.now(),{cache:'no-store'});if(r.ok){RCFG=await r.json();return RCFG}}catch(e){}
+ return {relay:'',unknown:true}}
+async function openReport(ctx={}){closeModal();stopSpeak();
+ const q=ctx.q||(ctx.fromQ&&R&&R.q)||null,src=ctx.c&&ctx.s?((LIB[ctx.c]||{}).sources||[]).find(x=>x.id===ctx.s):null;
+ RP={ctx:{...ctx,q,src},kind:ctx.kind||(q?'question':src?'content':'bug'),what:'',expected:'',incQ:true,incDiag:true,contact:'',step:'form',err:'',cfg:null,diag:[]};
+ $('#sheet').setAttribute('aria-label','Report a problem');$('#sheet').classList.add('report');renderReport();
+ const [cfg,diag]=await Promise.all([reportCfg(),reportDiag()]);if(!RP)return;RP.cfg=cfg;RP.diag=diag;if(RP.step==='form')keepReportForm(),renderReport()}
+const relayState=()=>RP&&RP.cfg?(RP.cfg.relay?'yes':(RP.cfg.unknown&&IN_APP)?'maybe':'no'):'maybe';
+function keepReportForm(){if(!$('#rpWhat'))return;RP.what=$('#rpWhat').value.trim();RP.expected=$('#rpExp').value.trim();RP.incDiag=$('#rpDiag').checked;
+ if($('#rpQ'))RP.incQ=$('#rpQ').checked;if($('#rpMail'))RP.contact=$('#rpMail').value.trim()}
+function reportTitle(){const s=cutT(RP.what,72);return `[Beta] ${RK_SHORT[RP.kind]}: ${s}`}
+function reportDetails(){const k=RKINDS.find(x=>x[0]===RP.kind)[1];let b=`**Type:** ${k}\n**From:** ${platformInfo().label}\n`;
+ if(RP.ctx.q&&RP.incQ)b+=`\n### The question\n${qBlock(RP.ctx.q)}\n`;
+ if(RP.ctx.src)b+=`\n### The material\n${srcBlock(RP.ctx.c,RP.ctx.src)}\n`;
+ if(RP.ctx.comp){const cp=findComp(RP.ctx.c,RP.ctx.comp);if(cp)b+=`\n### The page\n- **Competency page:** ${RP.ctx.c} · ${cp.num?cp.num+'. ':''}${cutT(cp.title,120)}\n`}
+ if(RP.ctx.crash&&RP.incDiag)b+=`\n### Crash log\n\`\`\`\n${String(RP.ctx.crash).slice(0,2500)}\n\`\`\`\n`;
+ if(RP.incDiag)b+=`\n### App and device\n${RP.diag.join('\n')}\n`;return b}
+function reportBody(){return `### What happened\n${RP.what}\n`+(RP.expected?`\n### What they expected\n${RP.expected}\n`:'')+'\n'+reportDetails()}
+function ghIssueUrl(){let det=reportDetails();const mk=()=>{const u=new URL(`https://github.com/${GH_REPO}/issues/new`);u.searchParams.set('template','beta-report.yml');u.searchParams.set('title',reportTitle());u.searchParams.set('what',RP.what);if(RP.expected)u.searchParams.set('expected',RP.expected);u.searchParams.set('details',det);return u.href};
+ let u=mk();while(u.length>7000&&det.length>200){det=det.slice(0,Math.floor(det.length*.8))+'\n…(shortened)';u=mk()}return u}
+function openExternal(u){if(window.DSNative&&window.DSNative.openUrl){window.DSNative.openUrl(u);return}if(IOS){try{IOS.postMessage({action:'openUrl',id:'',payload:u})}catch(e){}return}window.open(u,'_blank','noopener')}
+
+function renderReport(){if(!RP)return;const st=relayState(),c=RP.ctx;let h='';
+ const top=(t)=>`<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">${t}</h2><button class="ghost" data-act="reportClose">Close</button></div>`;
+ if(RP.step==='form'){const about=c.q?`the question you were on${findComp(c.q.ex,c.q.comp)?' (competency '+(findComp(c.q.ex,c.q.comp).num||'')+')':''}`:c.src?`“${esc(cutT(c.src.name,60))}”`:c.comp?'this competency page':c.crash?'the app closing unexpectedly':'';
+  h=`${top('Report a problem <span class="badge">Beta</span>')}
+  <p class="small mute">Your report goes to the app's public issue list on GitHub so it can be fixed. Please leave out names and other personal information.</p>
+  ${about?`<p class="small"><b>About:</b> ${about}</p>`:''}
+  <fieldset class="rpk"><legend class="small"><b>What kind of problem?</b></legend>${RKINDS.map(([k,l])=>`<label class="chip${RP.kind===k?' on':''}"><input type="radio" name="rpKind" value="${k}" ${RP.kind===k?'checked':''}> ${l}</label>`).join('')}</fieldset>
+  <label class="small" for="rpWhat"><b>What happened?</b></label><textarea id="rpWhat" rows="4" maxlength="4000" placeholder="${esc(RK_PH[RP.kind])}">${esc(RP.what)}</textarea>
+  <label class="small" for="rpExp"><b>What did you expect?</b> <span class="mute">(optional)</span></label><textarea id="rpExp" rows="2" maxlength="2000">${esc(RP.expected)}</textarea>
+  ${c.q?`<label class="rpchk small"><input type="checkbox" id="rpQ" ${RP.incQ?'checked':''}> Include the question (text, choices and answer key)</label>`:''}
+  <label class="rpchk small"><input type="checkbox" id="rpDiag" ${RP.incDiag?'checked':''}> Include app and device details (no personal information)</label>
+  ${st!=='no'?`<label class="small" for="rpMail"><b>Email for a follow-up</b> <span class="mute">(optional)</span></label><input id="rpMail" type="email" autocomplete="email" maxlength="200" value="${esc(RP.contact)}" placeholder="you@example.com"><p class="small mute" style="margin-top:2px">Only the developer sees this. It is not posted on GitHub.</p>`:''}
+  <p class="small no" id="rpErr" role="alert">${esc(RP.err||'')}</p>
+  <button class="big" data-act="reportReview">Review my report</button>`}
+ else if(RP.step==='review'||RP.step==='sending'){const gh=ghIssueUrl(),busy=RP.step==='sending';
+  const ghBtn=IN_APP?`<button ${st==='no'?'class="big"':'class="ghost"'} data-act="reportGitHub">${st==='no'?'Open on GitHub to post it':'Post it on GitHub instead'}</button>`
+   :`<a class="${st==='no'?'btn big':'btn ghost'}" href="${esc(gh)}" target="_blank" rel="noopener" id="rpGh">${st==='no'?'Open on GitHub to post it':'Post it on GitHub instead'}</a>`;
+  h=`${top('Review your report')}<p class="small mute">This is exactly what will be posted publicly.${RP.contact?' Your email is sent privately and is not shown here.':''}</p>
+  <div class="card rprev"><p><b>${esc(reportTitle())}</b></p><pre>${esc(reportBody())}</pre></div>
+  ${RP.err==='nore'?`<p class="small no" role="alert">Sending without an account isn't set up yet. Post it on GitHub instead (a free account is needed), or copy it and send it to your teacher.</p>`:RP.err?`<p class="small no" role="alert">${esc(RP.err)}</p>`:''}
+  <div class="col" style="margin-top:10px">${st!=='no'&&RP.err!=='nore'?`<button class="big" data-act="reportSend" ${busy?'disabled':''}>${busy?'Sending…':'Send report'}</button><p class="small mute" style="margin:0">No GitHub account needed.</p>`:''}
+  ${ghBtn}${st==='no'||RP.err==='nore'?`<p class="small mute" style="margin:0">GitHub opens with the report filled in. Sign in (or make a free account) and tap <b>Create</b>.</p>`:''}
+  <div class="row"><button class="ghost" data-act="reportCopy">Copy report</button><button class="ghost" data-act="reportEdit">Edit</button></div></div>`}
+ else if(RP.step==='done'){const r=RP.result;h=`${top('Thanks for the report!')}<p>Report <b>#${r.number}</b> is filed. You can follow it on GitHub. It's listed under <b>Me → Your reports</b> too.</p>
+  ${r.url?`<p>${IN_APP?`<button data-act="reportOpen" data-u="${esc(r.url)}">View it on GitHub</button>`:`<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">View it on GitHub</a>`}</p>`:''}<button class="big" data-act="reportClose">Done</button>`}
+ else if(RP.step==='gh'){h=`${top('Finish on GitHub')}<p>GitHub opened with your report filled in. Sign in (or make a free account), check it, and tap <b>Create</b>.</p><p class="small mute">If GitHub didn't open, use <b>Copy report</b> and send it to your teacher instead.</p>
+  <div class="row"><button class="ghost" data-act="reportCopy">Copy report</button><button class="big" data-act="reportClose">Done</button></div>`}
+ const keep=RP.step===RP.shown;RP.shown=RP.step;sheet(h);if(!keep)$('#sheet').scrollTop=0;const g=$('#rpGh');if(g)g.addEventListener('click',()=>setTimeout(()=>{RP.step='gh';renderReport()},300))}
+
+ACT.report=b=>{const d=b.dataset;openReport({fromQ:d.ctx==='q',c:d.c,s:d.s,comp:d.comp,kind:d.kind})};
+ACT.reportClose=()=>{RP=null;closeSheet()};
+{const cs=closeSheet;closeSheet=()=>{cs();const s=$('#sheet');s.classList.remove('report');s.setAttribute('aria-label','Strategy coach')}}
+ACT.reportEdit=()=>{RP.step='form';RP.err='';renderReport()};
+ACT.reportReview=()=>{keepReportForm();if(RP.what.length<8){RP.err='Tell us a little more about what happened.';renderReport();$('#rpWhat').focus();return}
+ if(/[\w.+-]+@[\w-]+\.[\w.]+/.test(RP.what+' '+RP.expected)){RP.err='Please take the email address out of the report. Use the follow-up box instead; it stays private.';renderReport();return}
+ RP.err='';RP.step='review';renderReport()};
+ACT.reportGitHub=()=>{openExternal(ghIssueUrl());RP.step='gh';renderReport()};
+ACT.reportOpen=b=>openExternal(b.dataset.u);
+ACT.reportCopy=async b=>{const t=reportTitle()+'\n\n'+reportBody();try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(e){const a=document.createElement('textarea');a.value=t;a.rows=6;b.after(a);a.select();b.textContent='Select and copy'}};
+ACT.reportSend=async()=>{const now=Date.now();S.reportTimes=(S.reportTimes||[]).filter(t=>now-t<3600e3);
+ if(S.reportTimes.length>=5){RP.err='That is a lot of reports in one hour. Please wait a bit and try again.';renderReport();return}
+ RP.step='sending';RP.err='';renderReport();
+ const p=platformInfo(),payload={v:1,app:'ftce',platform:p.plat,kind:RP.kind,title:reportTitle(),body:reportBody(),contact:RP.contact||'',hp:''};
+ try{let res;
+  if(IN_APP)res=JSON.parse(await nativeCall('report',JSON.stringify(payload)));
+  else{const cfg=await reportCfg();if(!cfg.relay)throw new Error('NO_RELAY');
+   const r=await fetch(cfg.relay,{method:'POST',headers:{'content-type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});res=await r.json()}
+  if(res.noRelay)throw new Error('NO_RELAY');if(!res.ok)throw new Error(res.error||'The report did not go through.');
+  S.reportTimes.push(now);S.reports=[{n:res.number,url:res.url||'',t:dkey(),title:payload.title},...(S.reports||[])].slice(0,30);
+  award(10,'',true);header();save();checkAch();RP.step='done';RP.result=res}
+ catch(err){RP.step='review';RP.err=err.message==='NO_RELAY'?'nore':(navigator.onLine===false?'You seem to be offline. Try again when you are connected, or copy the report.':err.message)}
+ if(RP)renderReport()};
+document.addEventListener('change',e=>{if(e.target.name==='rpKind'&&RP){keepReportForm();RP.kind=e.target.value;renderReport()}});
+
+function reportCard(){const rs=S.reports||[];return `<div class="card" style="margin:12px 0"><h3>Beta: report a problem</h3><p class="small mute">Spotted a wrong answer, something read wrong, or a bug? Tell us. Reports go straight to the app's issue list.</p><button data-act="report">Report a problem</button>
+ ${rs.length?`<p class="small" style="margin:12px 0 4px"><b>Your reports</b></p>${rs.slice(0,8).map(r=>`<p class="small" style="margin:2px 0">${r.url?(IN_APP?`<a href="#" data-act="reportOpen" data-u="${esc(r.url)}">#${r.n}</a>`:`<a href="${esc(r.url)}" target="_blank" rel="noopener">#${r.n}</a>`):'#'+r.n} ${esc(r.title.replace(/^\[Beta\] /,''))} <span class="mute">· ${esc(r.t)}</span></p>`).join('')}`:''}</div>`}
+const reportLine=(attrs='',label='Something not right? Report a problem')=>`<p class="small" style="margin:18px 0 4px;text-align:center"><button class="ghost" data-act="report" ${attrs}>${label}</button></p>`;
+{const me=RENDER.me;RENDER.me=a=>{me(a);$('#v-me').insertAdjacentHTML('afterbegin',reportCard())}}
+{const home=RENDER.home;RENDER.home=a=>{home(a);if(S.focus.length)$('#v-home').insertAdjacentHTML('beforeend',reportLine())}}
+{const comp=RENDER.comp;RENDER.comp=a=>{comp(a);$('#v-comp').insertAdjacentHTML('beforeend',reportLine(`data-ctx="comp" data-c="${esc(compCtx.code)}" data-comp="${esc(compCtx.key)}"`,'Something wrong on this page? Report it'))}}
+{const lib=RENDER.lib;RENDER.lib=a=>{lib(a);$$('#v-lib .src').forEach(el=>{const d=el.querySelector('[data-act=srcDel]');if(!d||el.querySelector('[data-act=report]'))return;
+ const b=document.createElement('button');b.className='ghost';b.dataset.act='report';b.dataset.c=d.dataset.c;b.dataset.s=d.dataset.s;b.textContent='Read wrong? Report';d.before(b)})}}
+/* Android app: offer to report a crash recorded on the last run */
+function crashCheck(){try{const t=window.DSNative&&window.DSNative.lastCrash&&window.DSNative.lastCrash();if(!t)return;
+ modal(`<h2>The app closed unexpectedly</h2><p>FTCE Study closed by itself last time. Sending a report helps get it fixed. It includes the technical error, not your study material.</p><div class="col"><button class="big" data-act="crashReport">Report it</button><button class="ghost" data-act="crashSkip">Not now</button></div>`);
+ window.__crash=t}catch(e){}}
+ACT.crashReport=()=>{const t=window.__crash;try{window.DSNative.clearCrash()}catch(e){}closeModal();openReport({kind:'crash',crash:t})};
+ACT.crashSkip=()=>{try{window.DSNative.clearCrash()}catch(e){}closeModal()};
+
 /* ================= AI features (all output marked AI) ================= */
 const STRAT_IDS=Object.keys(STRATS);
 function sampleText(code,key,max){return pool('qs',{code,comp:key,kinds:['official']}).filter(q=>q.sample).slice(0,max).map((q,i)=>`${i+1}. ${q.q.slice(0,500)}\n${q.ch.map((c,j)=>`  ${LET[j]}. ${c.slice(0,160)}`).join('\n')}\n  Correct: ${LET[q.a]}`).join('\n')}
@@ -1112,7 +1262,7 @@ Return only JSON: {"questions":[{"q":"...","choices":["...","...","...","..."],"
  let s=L.sources.find(x=>x.id===src);if(!s){s={id:src,name:'AI practice: '+c.title.slice(0,50),url:'',kind:'ai',added:dkey(),n:{q:0}};L.sources.push(s)}s.n.q=L.qs.filter(q=>q.src===src).length;await saveLib(code);return added}
 
 /* ================= event wiring ================= */
-const ACT={};
+
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b,e)}});
 ACT.nav=b=>show(b.dataset.v);ACT.openExams=()=>show('exams');ACT.closeModal=closeModal;ACT.closeSheet=closeSheet;
 ACT.pickExam=b=>pickExam(b.dataset.c);
@@ -1268,7 +1418,7 @@ if(ON_WEB){
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
 
 /* ================= start ================= */
-(async()=>{if(ON_WEB&&location.hash==='#import'&&window.opener){try{window.opener.postMessage({type:'ftce-ready'},'*')}catch(e){}}
+(async()=>{setTimeout(crashCheck,1200);if(ON_WEB&&location.hash==='#import'&&window.opener){try{window.opener.postMessage({type:'ftce-ready'},'*')}catch(e){}}
  await migrate();await Promise.all(Object.keys(S.exams).map(loadLib));applyFreeze();checkAch(true);
  if(!S.focus.length||!S.onboarded){obStep=S.focus.length?2:1;show('onboard')}else show('home');
  if(location.hash==='#quick'&&S.focus.length)startRun('quiz',{n:3});
