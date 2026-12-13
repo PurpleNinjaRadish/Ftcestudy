@@ -1,8 +1,16 @@
 # FTCE Study
 
-Study for the Florida Teacher Certification Exams (FTCE) with **Study Time**: cue cards, read aloud, practice quizzes, fill the blank, speed rounds, strategy drills, essay sprints and error review, all built from your own study documents. There are daily goals, streaks, points and badges.
+A study app for the Florida Teacher Certification Examinations, organized **exam by exam**.
 
-Turn on **Doomscroll mode** when you need help focusing. Every few minutes in Instagram, X, YouTube Shorts or TikTok, you answer 1–3 practice questions before the feed comes back (strict or passive, or earn screen time with credits). Your Study Time questions sync to it automatically. **AI practice from your notes** writes FTCE-style questions from pasted notes or a photo of a page, using your own Gemini, Claude or OpenAI key.
+- **Pick your exam** from the full FTCE list: General Knowledge subtests, Professional Education, all 39 Subject Area Exams, and FELE. You study one exam at a time by default, or turn on multiple exams.
+- **Load the official FTCE material.** In the phone app, one tap downloads that exam's official FTCE preparation pages onto your device: the competencies and skills, their weights, and the official sample questions. On the web, you save those pages and load them. Your own PDFs, Word files, saved web pages and notes are added too, and everything is indexed into the exam's competencies.
+- **Learn:** for each competency, review the skills and passages, then answer questions at the end. **Practice:** pure Q&A with classic quiz, flashcards, listen & learn, match game, fill the blank, speed round, strategy drill, essay sprint, exam simulation and mistake review.
+- **Test strategy practice (on/off):** question-type hints, keyword highlights, cross-outs, and a coach for "How would I figure this out?", "I'm blanking" and "Torn between two".
+- **Read aloud** on every question, review passage and coach tip.
+- **Your most-missed question types** come from your own answers. **AI help** is always marked AI: plain-language overviews, common traps on an exam or competency with the strategies that fit, a per-question AI coach, and AI practice questions.
+- **Doomscroll mode** (optional) puts practice breaks inside Instagram, X, YouTube Shorts and TikTok.
+
+The app ships with no FTCE content of its own. Official material is downloaded or loaded by each user, for their own study, from [fl.nesinc.com](https://fl.nesinc.com/tests.asp).
 
 | Folder | What it is |
 | --- | --- |

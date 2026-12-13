@@ -60,11 +60,11 @@ class MainActivity : Activity() {
 
     private fun render() {
         val col = page()
-        col.addView(Ui.text(this, if (family) "StudyLock" else "FTCE Study", 28f, true))
+        col.addView(Ui.text(this, if (family) "StudyLock" else "Doomscroll mode", 28f, true))
         col.addView(Ui.text(this, if (family) "Social apps stay locked until screen time is earned by practicing what's assigned."
-            else "Study for the FTCE. Turn on Doomscroll mode to get practice breaks inside your feeds.", 15f, color = Ui.MUTE))
+            else "Practice breaks inside your feeds, using the questions from the FTCE exam you're studying. The AI key below also powers AI help in FTCE Study.", 15f, color = Ui.MUTE))
         if (!family) {
-            col.addView(Ui.button(this, "Open Study Time", true) { startActivity(Intent(this, StudyTimeActivity::class.java)) }, Ui.lp(this, 12))
+            col.addView(Ui.button(this, "Back to FTCE Study", true) { startActivity(Intent(this, StudyTimeActivity::class.java)) }, Ui.lp(this, 12))
             val dc = Ui.card(this)
             val sw = CheckBox(this).apply {
                 text = "Doomscroll mode"; textSize = 18f; setTextColor(Ui.INK); isChecked = store.blockerOn

@@ -2,26 +2,41 @@ package com.mrt.doomscrollstudy
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
- * FTCE Study: runs the same Study Time web app that is published online (web/index.html),
- * bundled offline. The page can hand its question deck straight to Doomscroll mode.
+ * FTCE Study's main screen: the same Study Time web app that is published online (web/index.html),
+ * bundled offline. The bridge lets the page download official FTCE pages, ask AI with the saved key,
+ * read aloud, and hand its questions to Doomscroll mode.
  */
 class StudyTimeActivity : Activity() {
     private lateinit var web: WebView
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+
+    companion object {
+        // Only official FTCE / Florida DOE pages can be downloaded through the bridge.
+        val ALLOWED_HOSTS = setOf("fl.nesinc.com", "www.fl.nesinc.com", "www.fldoe.org", "fldoe.org")
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.statusBarColor = Ui.BG
+        window.navigationBarColor = Ui.BG
         val store = Store(this)
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true      // Study Time keeps progress in localStorage
+            settings.domStorageEnabled = true      // progress lives in localStorage / IndexedDB
+            settings.databaseEnabled = true
             settings.allowFileAccess = true
             webViewClient = WebViewClient()
             setBackgroundColor(Ui.BG)
@@ -29,10 +44,17 @@ class StudyTimeActivity : Activity() {
             loadUrl("file:///android_asset/index.html")
         }
         setContentView(web)
+        tts = TextToSpeech(this) { ttsReady = it == TextToSpeech.SUCCESS }
+    }
+
+    override fun onDestroy() { tts?.shutdown(); super.onDestroy() }
+
+    private fun reply(fn: String, id: String, ok: Boolean, text: String) = runOnUiThread {
+        web.evaluateJavascript("window.$fn(${JSONObject.quote(id)},$ok,${JSONObject.quote(text)})", null)
     }
 
     inner class Bridge(private val store: Store) {
-        /** Called by Study Time's "Export deck" button. Returns the number of questions saved. */
+        /** Saves the page's questions as the Doomscroll deck. Returns the number saved. */
         @JavascriptInterface
         fun importDeck(json: String): Int {
             val qs = store.parseDeck(json)
@@ -44,7 +66,46 @@ class StudyTimeActivity : Activity() {
         fun doomscrollOn(): Boolean = store.blockerOn
 
         @JavascriptInterface
-        fun openDoomscroll() { runOnUiThread { finish() } }   // back to the Doomscroll settings screen
+        fun openDoomscroll() { runOnUiThread { startActivity(Intent(this@StudyTimeActivity, MainActivity::class.java)) } }
+
+        /** Downloads an official FTCE page; answers through window.dsNativeFetched(id, ok, text). */
+        @JavascriptInterface
+        fun fetchStart(id: String, url: String) {
+            Thread {
+                try {
+                    val u = URL(url)
+                    require(u.protocol == "https" && u.host.lowercase() in ALLOWED_HOSTS) { "Only official FTCE pages can be downloaded" }
+                    val c = u.openConnection() as HttpURLConnection
+                    c.connectTimeout = 20000; c.readTimeout = 40000
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) FTCEStudy/2.0")
+                    val code = c.responseCode
+                    if (code !in 200..299) throw RuntimeException("HTTP $code")
+                    val text = c.inputStream.bufferedReader().use { it.readText() }
+                    reply("dsNativeFetched", id, true, text)
+                } catch (e: Exception) { reply("dsNativeFetched", id, false, e.message ?: "Download failed") }
+            }.start()
+        }
+
+        /** Asks the AI provider saved in settings; answers through window.dsNativeAi(id, ok, text). */
+        @JavascriptInterface
+        fun aiStart(id: String, prompt: String) {
+            Thread {
+                try { reply("dsNativeAi", id, true, Ai.complete(store, prompt)) }
+                catch (e: Exception) { reply("dsNativeAi", id, false, e.message ?: "AI request failed") }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun speak(text: String, rate: Double) {
+            runOnUiThread {
+                if (!ttsReady) return@runOnUiThread
+                tts?.setSpeechRate(rate.toFloat())
+                tts?.speak(text.take(TextToSpeech.getMaxSpeechInputLength() - 1), TextToSpeech.QUEUE_FLUSH, null, "ftce")
+            }
+        }
+
+        @JavascriptInterface
+        fun stopSpeak() { runOnUiThread { tts?.stop() } }
     }
 
     @Deprecated("Back navigates inside Study Time first")

@@ -6,13 +6,9 @@
         android:icon="@drawable/ic_launcher"
         android:allowBackup="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-        <activity android:name=".StudyTimeActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <!-- Which screen opens first is set per app in src/ftce and src/family. -->
+        <activity android:name=".MainActivity" android:exported="true" />
+        <activity android:name=".StudyTimeActivity" android:exported="false" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden" />
         <service
             android:name=".BlockerService"
             android:exported="true"

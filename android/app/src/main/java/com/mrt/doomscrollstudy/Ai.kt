@@ -78,12 +78,25 @@ object Ai {
         return JSONObject(text)
     }
 
-    private fun gemini(key: String, model: String, p: String, img: String?): String {
+    /** Plain prompt -> text, with the parent's saved provider and key. Used by the Study Time page. */
+    fun complete(store: Store, prompt: String): String {
+        val key = store.aiKey
+        require(key.isNotBlank()) { "Add an AI key under AI question writer in Doomscroll settings first" }
+        val provider = store.aiProvider
+        val m = store.aiModel.ifBlank { DEFAULT_MODEL[provider] ?: "" }
+        return when (provider) {
+            "claude" -> claude(key, m, prompt, null)
+            "openai" -> openai(key, m, prompt, null, json = false)
+            else -> gemini(key, m, prompt, null, json = false)
+        }
+    }
+
+    private fun gemini(key: String, model: String, p: String, img: String?, json: Boolean = true): String {
         val parts = JSONArray().put(JSONObject().put("text", p))
         if (img != null) parts.put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", img)))
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("parts", parts)))
-            .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+            .put("generationConfig", if (json) JSONObject().put("responseMimeType", "application/json") else JSONObject())
         val r = post("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", mapOf("x-goog-api-key" to key), body)
         return r.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
     }
@@ -99,12 +112,12 @@ object Ai {
         return r.getJSONArray("content").getJSONObject(0).getString("text")
     }
 
-    private fun openai(key: String, model: String, p: String, img: String?): String {
+    private fun openai(key: String, model: String, p: String, img: String?, json: Boolean = true): String {
         val content = JSONArray().put(JSONObject().put("type", "text").put("text", p))
         if (img != null) content.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$img")))
         val body = JSONObject().put("model", model)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
-            .put("response_format", JSONObject().put("type", "json_object"))
+        if (json) body.put("response_format", JSONObject().put("type", "json_object"))
         val r = post("https://api.openai.com/v1/chat/completions", mapOf("Authorization" to "Bearer $key"), body)
         return r.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
     }

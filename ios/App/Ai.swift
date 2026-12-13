@@ -50,6 +50,18 @@ enum Ai {
         return try parse(raw, topic: title.isEmpty ? subject : title)
     }
 
+    /// Plain prompt -> text with the saved provider and key. Used by the Study Time page.
+    static func complete(_ prompt: String) async throws -> String {
+        let provider = Prefs.aiProvider, key = Prefs.aiKey
+        guard !key.isEmpty else { throw AiError(errorDescription: "Add an AI key under AI question writer in Settings first") }
+        let model = Prefs.aiModel.isEmpty ? (defaultModel[provider] ?? "") : Prefs.aiModel
+        switch provider {
+        case "claude": return try await claude(key, model, prompt, nil)
+        case "openai": return try await openai(key, model, prompt, nil, json: false)
+        default: return try await gemini(key, model, prompt, nil, json: false)
+        }
+    }
+
     private static func post(_ url: String, _ headers: [String: String], _ body: [String: Any]) async throws -> [String: Any] {
         guard let u = URL(string: url) else { throw AiError(errorDescription: "Bad URL") }
         var r = URLRequest(url: u, timeoutInterval: 120)
@@ -67,10 +79,11 @@ enum Ai {
         return json
     }
 
-    private static func gemini(_ key: String, _ model: String, _ p: String, _ img: String?) async throws -> String {
+    private static func gemini(_ key: String, _ model: String, _ p: String, _ img: String?, json: Bool = true) async throws -> String {
         var parts: [[String: Any]] = [["text": p]]
         if let img { parts.append(["inline_data": ["mime_type": "image/jpeg", "data": img]]) }
-        let body: [String: Any] = ["contents": [["parts": parts]], "generationConfig": ["responseMimeType": "application/json"]]
+        let config: [String: Any] = json ? ["responseMimeType": "application/json"] : [:]
+        let body: [String: Any] = ["contents": [["parts": parts]], "generationConfig": config]
         let r = try await post("https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent", ["x-goog-api-key": key], body)
         guard let c = (r["candidates"] as? [[String: Any]])?.first, let content = c["content"] as? [String: Any],
               let t = (content["parts"] as? [[String: Any]])?.first?["text"] as? String else { throw AiError(errorDescription: "Empty AI reply") }
@@ -87,10 +100,11 @@ enum Ai {
         return t
     }
 
-    private static func openai(_ key: String, _ model: String, _ p: String, _ img: String?) async throws -> String {
+    private static func openai(_ key: String, _ model: String, _ p: String, _ img: String?, json: Bool = true) async throws -> String {
         var content: [[String: Any]] = [["type": "text", "text": p]]
         if let img { content.append(["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(img)"]]) }
-        let body: [String: Any] = ["model": model, "messages": [["role": "user", "content": content]], "response_format": ["type": "json_object"]]
+        var body: [String: Any] = ["model": model, "messages": [["role": "user", "content": content]]]
+        if json { body["response_format"] = ["type": "json_object"] }
         let r = try await post("https://api.openai.com/v1/chat/completions", ["Authorization": "Bearer \(key)"], body)
         guard let m = (r["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any], let t = m["content"] as? String
         else { throw AiError(errorDescription: "Empty AI reply") }

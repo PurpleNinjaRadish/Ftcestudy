@@ -37,6 +37,18 @@ study-suite/
 - To update Study Time, edit `web/index.html`. Republish that file as the web app, and the next FTCE Study build bundles the same file.
 - Inside the FTCE Study app, Study Time **syncs its questions to Doomscroll mode automatically** whenever documents are added or removed.
 
+## FTCE Study: how official material is loaded
+
+- **Phone app:** Library (or setup) → **Download official FTCE materials**. The app opens the test's official preparation page (`fl.nesinc.com/prepPage.asp?test=…`) and downloads:
+  - the competencies and skills worksheet,
+  - each Test Information Guide's **Print All Questions** page (the official sample questions with their correct responses),
+  - the guide's preparation strategies page.
+
+  For General Knowledge it keeps only the subtest you chose. Downloads can only reach `fl.nesinc.com` and `fldoe.org`.
+- **Web version:** follow the links shown for the exam, save each page (Ctrl+S as HTML, or Print → Save as PDF on a phone) and load it. Pages are recognized as official automatically, and any source can be re-marked.
+- **Indexing:** competencies come from lines like "Competency 2—Knowledge of …", with weights from "Approximate Percentage of Total … Questions". Official questions keep the competency they're listed under. Everything else (your files, passages, terms) is matched to the closest competency by its words.
+- **AI** (marked AI everywhere) uses the AI key saved in the app's Doomscroll settings (Android) or Settings tab (iPhone). The web version uses Claude.
+
 ## AI practice from assignments
 
 Settings (behind the parent PIN in StudyLock) → **Assignments**:
