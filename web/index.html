@@ -322,8 +322,13 @@ function idb(){return dbp||(dbp=new Promise((ok,no)=>{setTimeout(()=>no(new Erro
 async function kvGet(k){try{const db=await idb();return await new Promise((ok,no)=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>ok(t.result);t.onerror=()=>no(t.error)})}catch(e){try{const v=localStorage.getItem('ftceKV.'+k);return v?JSON.parse(v):MEM[k]}catch(x){return MEM[k]}}}
 async function kvSet(k,v){MEM[k]=v;try{const db=await idb();await new Promise((ok,no)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)})}catch(e){try{localStorage.setItem('ftceKV.'+k,JSON.stringify(v))}catch(x){}}}
 const LIB={};
-const emptyLib=c=>({code:c,sources:[],comps:[],qs:[],cards:[],blanks:[],chunks:[]});
-async function loadLib(c){if(!LIB[c])LIB[c]=(await kvGet('lib:'+c))||emptyLib(c);return LIB[c]}
+const emptyLib=c=>({code:c,v:2,sources:[],comps:[],qs:[],cards:[],blanks:[],chunks:[]});
+async function loadLib(c){if(!LIB[c]){const L=(await kvGet('lib:'+c))||emptyLib(c);
+  if((L.v||1)<2){/* remove flashcards and fill-in questions that version 1 built out of question pages */const before=L.cards.length+L.qs.length;
+   L.qs=L.qs.filter(q=>!(q.kind==='official'&&q.gen));L.cards=L.cards.filter(x=>x.kind!=='official'||/^Competency /.test(x.f));
+   L.blanks=L.blanks.filter(x=>!(x.kind==='official'&&/\bQuestion \d+|Correct Response|DIRECTIONS|Choose an answer/i.test(x.from||x.t)));L.chunks=L.chunks.filter(x=>!(x.kind==='official'&&/Correct Response|Choose an answer/i.test(x.t)));
+   if(L.sources.some(s=>s.kind==='official')&&before!==L.cards.length+L.qs.length)L.refresh=1;L.v=2;kvSet('lib:'+c,L)}
+  LIB[c]=L}return LIB[c]}
 async function saveLib(c){await kvSet('lib:'+c,LIB[c]);syncNative()}
 const focusLibs=()=>S.focus.map(c=>LIB[c]).filter(Boolean);
 const compsOf=c=>(LIB[c]?.comps||[]);
@@ -373,24 +378,33 @@ function parseComps(lines,skipSkills){const comps=[];let c=null,sec='';
   if(skipSkills||/Check this box|Notes on Competency|^Skills?$|^Course \d|^Notes$/i.test(L))continue;
   if((m=L.match(/^(?:•\s*)?(\d{1,2})\.\s+(.{8,400})$/))||(m=L.match(/^•\s*()(.{8,400})$/))){const s=clean(m[2]);if(!c.skills.includes(s)&&c.skills.length<40)c.skills.push(s)}}
  return comps}
-/* official FTCE sample questions: "Question N", "Competency N—…", choices as list items, "Correct Response: C." */
+/* official FTCE sample questions. Layout on fl.nesinc.com print pages:
+   "Question N" · "Competency N—Title" · "DIRECTIONS: …" · stem paragraphs/blockquotes · "Choose an answer" · choices (list) · Answer button · "Correct Response: X." */
+const GENERIC_DIR=/^read the question and (select|choose) the best (response|answer)\.?$/i;
+const ANSWER_UI=/^(Answer|Answer\s*Enter to expand.*|Enter to expand.*|Answer (expanded|collapsed)|Print|Print All Questions|Print Question|Back to top|Home|Previous|Next|Top)$/i;
+function isQuestionPage(lines){return lines.filter(l=>/^(## )?Question\s+\d+(\s+of\s+\d+)?$/i.test(l.trim())).length>=2||lines.filter(l=>/^Choose an answer/i.test(l)).length>=2}
 function parseOfficialQs(lines,imgs){const qs=[];let comp=null,sec='',q=null,saw=false;
- const done=()=>{if(q&&q.ch.length>=2&&q.a>=0&&q.a<q.ch.length&&q.stem.length)qs.push(q);q=null};
+ const done=()=>{if(q){if(!q.stem.length&&q.dir){q.stem=[q.dir];q.dir=''}if(q.ch.length>=2&&q.stem.length)qs.push(q)}q=null};
  for(let L of lines){L=L.replace(/^## /,'').trim();let m;
   if(m=L.match(/^(.{3,70}?)\s+Subtest$/i)){sec=clean(m[1]);continue}
-  if(m=L.match(/^Competency\s+(\d+)\s*[—–:.-]\s*(.{4,200})$/i)){comp={num:+m[1],title:clean(m[2]).replace(/\.$/,''),sec};if(q&&!q.stem.length)q.comp=comp;continue}
-  if(m=L.match(/^Question\s+(\d+)(?:\s+of\s+\d+)?$/i)){done();q={n:+m[1],comp,stem:[],ch:[],a:-1,img:[]};saw=false;continue}
+  if(m=L.match(/^Competency\s+(\d+)\s*[—–:.-]\s*(.{4,200})$/i)){comp={num:+m[1],title:clean(m[2]).replace(/\.$/,''),sec};if(q&&!q.stem.length&&!q.ch.length&&!q.dir)q.comp=comp;continue}
+  if(m=L.match(/^Question\s+(\d+)(?:\s+of\s+\d+)?$/i)){done();q={n:+m[1],comp,stem:[],dir:'',ch:[],a:-1,img:[],chDone:false,closed:false};saw=false;continue}
   if(!q)continue;
-  if(m=L.match(/Correct Response:?\s*([A-H])\b/i)){q.a=LET.indexOf(m[1].toUpperCase());continue}
-  if(/^(Choose an answer|Select an answer)/i.test(L)){if(q.ch.length){q.stem.push(...q.ch.map(c=>'• '+c));q.ch=[]}saw=true;continue}
-  if(/^(Answer|Enter to expand.*|Answer (expanded|collapsed)|Print|Print All Questions|Back to top|Home)$/i.test(L))continue;
-  if(q.a>=0)continue;
+  if(m=L.match(/Correct Response:?\s*([A-H])\b/i)){q.a=LET.indexOf(m[1].toUpperCase());q.closed=true;continue}
+  if(q.closed)continue;
+  if(/^(Choose an answer|Select an answer|Select the best answer)/i.test(L)){if(q.ch.length){q.stem.push(...q.ch);q.ch=[]}saw=true;continue}
+  if(ANSWER_UI.test(L)){if(q.ch.length)q.chDone=true;continue}
   L=L.replace(/\{\{img:(\d+)\}\}/g,(x,i)=>{if(imgs[i])q.img.push(imgs[i]);return ''}).trim();if(!L)continue;
-  let cm=L.match(/^•\s*(.+)$/);
-  if(!cm&&(saw||q.stem.length)){const n=L.match(/^([1-8])[.)]\s+(.+)$/);if(n&&+n[1]===q.ch.length+1)cm=[0,n[2]];const a=L.match(/^\(?([A-H])[.)]\s+(.+)$/);if(!cm&&a&&LET.indexOf(a[1])===q.ch.length)cm=[0,a[2]]}
-  if(cm&&(saw||q.stem.length)){q.ch.push(clean(cm[1]));continue}
-  if(!q.ch.length)q.stem.push(L)}
- done();return qs.map(q=>({q:q.stem.join('\n'),ch:q.ch,a:q.a,img:q.img,compTitle:q.comp?.title||'',n:q.n}))}
+  if(m=L.match(/^DIRECTIONS:?\s*(.+)$/i)){q.dir=clean(m[1]);continue}
+  if(q.chDone)continue;
+  let c=null;const b=L.match(/^•\s*(.+)$/);
+  if(b)c=b[1];
+  else if(saw||q.stem.length){const n=L.match(/^([1-8])[.)]\s+(.+)$/);if(n&&+n[1]===q.ch.length+1)c=n[2];else{const a=L.match(/^\(?([A-H])[.)]\s+(.+)$/);if(a&&LET.indexOf(a[1])===q.ch.length)c=a[2]}}
+  if(c!=null&&(saw||q.stem.length||q.dir)){q.ch.push(clean(c));continue}
+  if(saw){/* saved PDFs: choices are plain lines after "Choose an answer" */if(q.ch.length&&/^[a-z,;:)\]]/.test(L))q.ch[q.ch.length-1]+=' '+L;else if(q.ch.length<6)q.ch.push(clean(L));continue}
+  q.stem.push(L)}
+ done();
+ return qs.map(q=>({q:q.stem.join('\n'),dir:GENERIC_DIR.test(q.dir)?'':q.dir,ch:q.ch,a:q.a,img:q.img,compTitle:q.comp?.title||'',n:q.n}))}
 /* plain practice tests in PDFs/Word: "12. stem", "A. choice", "Answer: B" or an answer key */
 function parseGenericQs(lines){const key={};let inKey=false;
  for(const L of lines){if(/^(answer key|answers|key)\b/i.test(L)&&L.length<40){inKey=true;continue}if(inKey)for(const m of L.matchAll(/\b(\d{1,3})\s*[.):-]?\s*([A-D])\b/g))key[+m[1]]=LET.indexOf(m[2])}
@@ -407,7 +421,10 @@ function parseGenericQs(lines){const key={};let inKey=false;
 /* review passages, flashcards and fill-ins from prose */
 const STOP=new Set('about above after again against because before being below between could does doing during each further having into itself might other ought ourselves should their theirs themselves there these those through under until which while would yours students student teacher teachers another something however example usually without within include including following question questions answer'.split(' '));
 const reFor=t=>new RegExp('\\b'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i');
-function buildProse(text,src){
+/* a "term: definition" line only becomes a flashcard when it really looks like a glossary entry */
+const BAD_TERM=/^(directions|question|questions|answer|answers|correct response|choose|competency|skill|skills|step|steps|note|notes|example|examples|page|test|subtest|section|part|item|items|source|figure|table|tip|tips|reminder|important|for example|for instance|in addition|however|also|first|second|third|finally)\b/i;
+const goodTerm=f=>{const w=f.split(/\s+/);return w.length>=1&&w.length<=5&&/^[A-Za-z][A-Za-z'’\- ]+$/.test(f)&&!BAD_TERM.test(f)&&!/^(this|these|that|those|it|they|there|each|some|many|most|when|if|while|after|before|because|students?|teachers?|the teacher|a teacher)\b/i.test(f)};
+function buildProse(text,src,official){
  const lines=textLines(text).filter(l=>l.length>2&&!/^(home|print|back|next|previous|menu|skip to|©|copyright)\b/i.test(l));
  const flat=lines.join(' ').replace(/\s+/g,' ');
  const sents=(flat.match(/[^.!?]+[.!?]+["')\]]?(?=\s|$)/g)||[]).map(s=>s.trim()).filter(s=>s.length>30&&s.split(' ').length>5);
@@ -416,8 +433,8 @@ function buildProse(text,src){
  for(const l of lines){const isHead=l.length<70&&!/[.!?:]$/.test(l)&&l.split(' ').length<10;if(isHead){push();continue}if(l.length<25)continue;
   if(cur&&(cur+' '+l).length>480)push();if(l.length>700){(l.match(/[^.!?]+[.!?]+["')\]]?(?=\s|$)/g)||[l]).forEach(s=>{if((cur+' '+s).length>480)push();cur+=' '+s.trim()})}else cur+=' '+l}push();
  const cards=[],seen=new Set();const addCard=(f,b)=>{f=f.replace(/^[-*•\d.)\s]+/,'').replace(/^(the|a|an)\s+/i,'').trim();const k=f.toLowerCase();if(f.length<2||f.length>60||b.length<8||seen.has(k))return;seen.add(k);cards.push({f,b:b.trim()})};
- for(const l of lines){const m=l.match(/^(.{2,60}?)\s*(?::|\s[–—-]\s)\s*(.{8,300})$/);if(m&&m[1].split(' ').length<=7&&!/https?$|^(note|directions|question|answer|competency)$/i.test(m[1]))addCard(m[1],m[2])}
- for(const s of sents){const m=s.match(/^(?:The |A |An )?([A-Z0-9][\w'’\- ]{1,50}?)\s+(?:is|are|refers to|means|describes)\s+(.{10,250})$/);if(m&&m[1].split(' ').length<=5)addCard(m[1],s)}
+ if(!official)for(const l of lines){const m=l.match(/^(.{2,50}?)\s*(?::|\s[–—-]\s)\s*(.{8,300})$/);if(m&&goodTerm(m[1].trim())&&m[2].split(' ').length>=4)addCard(m[1],m[2])}
+ for(const s of sents){const m=s.match(/^(?:The |A |An )?([A-Z][A-Za-z'’\- ]{1,40}?)\s+(?:is|are|refers to|means|is defined as)\s+(?:a|an|the|when|how|any)\b(.{10,250})$/);if(m&&goodTerm(m[1].trim()))addCard(m[1],s)}
  const terms=new Map();const addT=(t,w)=>{t=t.trim();if(t.length<3||t.length>40)return;const k=t.toLowerCase();terms.set(k,{t,w:(terms.get(k)?.w||0)+w})};
  cards.forEach(c=>addT(c.f,5));(flat.match(/\b[A-Z][a-z]+(?:\s(?:of\s)?[A-Z][a-z]+)+\b/g)||[]).forEach(t=>addT(t,2));
  const freq={};(flat.toLowerCase().match(/\b[a-z]{7,}\b/g)||[]).forEach(w=>{if(!STOP.has(w))freq[w]=(freq[w]||0)+1});Object.entries(freq).filter(([,n])=>n>=2).forEach(([w,n])=>addT(w,n));
@@ -426,8 +443,8 @@ function buildProse(text,src){
  for(const s of sents){const wc=s.split(' ').length;if(wc<6||wc>45)continue;const hit=T.filter(t=>reFor(t).test(s)).sort((a,b)=>b.length-a.length)[0];if(!hit)continue;
   const ans=s.match(reFor(hit))[0],bt=s.replace(reFor(hit),'_____');blanks.push({t:bt,a:ans,from:s});
   const others=shuffle(T.filter(t=>t.toLowerCase()!==hit.toLowerCase()&&!reFor(t).test(s)));
-  if(others.length>=3){const ch=shuffle([ans,...others.slice(0,3)]);qs.push({q:'Fill in the blank: '+bt,ch,a:ch.indexOf(ans),exp:`From ${src}: “${s}”`,gen:1})}if(blanks.length>=250)break}
- for(const c of cards){const others=shuffle(cards.filter(o=>o!==c)).slice(0,3).map(o=>o.f);if(others.length<3)break;const ch=shuffle([c.f,...others]);qs.push({q:'Which term matches this description? '+c.b.replace(reFor(c.f),'_____'),ch,a:ch.indexOf(c.f),exp:c.f+': '+c.b,gen:1})}
+  if(!official&&others.length>=3){const ch=shuffle([ans,...others.slice(0,3)]);qs.push({q:'Fill in the blank: '+bt,ch,a:ch.indexOf(ans),exp:`From ${src}: “${s}”`,gen:1})}if(blanks.length>=250)break}
+ if(!official)for(const c of cards){const others=shuffle(cards.filter(o=>o!==c)).slice(0,3).map(o=>o.f);if(others.length<3)break;const ch=shuffle([c.f,...others]);qs.push({q:'Which term matches this description? '+c.b.replace(reFor(c.f),'_____'),ch,a:ch.indexOf(c.f),exp:c.f+': '+c.b,gen:1})}
  return {chunks:chunks.slice(0,400),cards:cards.slice(0,250),blanks:blanks.slice(0,250),qs:qs.slice(0,250)}}
 
 /* match text to the competency it best fits */
@@ -443,18 +460,22 @@ async function ingest(code,{name,html,text,url,kind}){const L=await loadLib(code
  kind=kind||(looksOfficial(all,url)?'official':'mine');
  const srcId=hash(code+'|'+(url||name));
  removeSource(code,srcId,true);
+ const qPage=isQuestionPage(P.lines);
  const off=parseOfficialQs(P.lines,P.imgs);
- const comps=parseComps(P.lines,off.length>0);
- const gen=off.length?[]:parseGenericQs(P.lines);
+ /* answers hidden behind the "Answer" button may only be in the raw page: match them up in order */
+ if(html&&off.some(q=>q.a<0)){const raw=[...html.matchAll(/Correct\s+Response:?\s*(?:<[^>]*>\s*)*([A-H])\b/gi)].map(m=>LET.indexOf(m[1].toUpperCase()));if(raw.length===off.length)off.forEach((q,i)=>{if(q.a<0)q.a=raw[i]})}
+ const noKey=off.filter(q=>q.a<0||q.a>=q.ch.length).length;
+ const comps=parseComps(P.lines,off.length>0||qPage);
+ const gen=off.length||qPage?[]:parseGenericQs(P.lines);
  for(const c of comps){const ex=L.comps.find(x=>x.key===c.key);if(ex){if(c.skills.length>ex.skills.length)ex.skills=c.skills;if(c.w)ex.w=c.w;if(c.sec&&!ex.sec)ex.sec=c.sec;ex.num=ex.num||c.num}else L.comps.push({...c,src:srcId})}
  off.forEach(q=>{if(q.compTitle&&!L.comps.some(c=>c.key===compKey(q.compTitle)))L.comps.push({key:compKey(q.compTitle),num:0,sec:'',title:q.compTitle,skills:[],w:0,src:srcId})});
  const match=compMatcher(L.comps);
  const title=name||P.title||url||'Untitled';
  const src={id:srcId,name:title,url:url||'',kind,added:dkey(),n:{}};
- const addQ=(q,isOff)=>{const id='q'+hash(code+norm(q.q).slice(0,240)+q.ch.join('|'));if(L.qs.some(x=>x.id===id))return;L.qs.push({id,q:q.q,ch:q.ch,a:q.a,exp:q.exp||'',img:q.img||[],comp:q.compTitle?compKey(q.compTitle):match(q.q+' '+q.ch.join(' ')),src:srcId,kind,sample:isOff?1:0,gen:q.gen?1:0})};
+ const addQ=(q,isOff)=>{if(!(q.a>=0&&q.a<q.ch.length))return;const id='q'+hash(code+norm(q.q).slice(0,240)+q.ch.join('|'));if(L.qs.some(x=>x.id===id))return;L.qs.push({id,q:q.q,dir:q.dir||'',ch:q.ch,a:q.a,exp:q.exp||'',img:q.img||[],comp:q.compTitle?compKey(q.compTitle):match(q.q+' '+q.ch.join(' ')),src:srcId,kind,sample:isOff?1:0,gen:q.gen?1:0})};
  off.forEach(q=>addQ(q,1));gen.forEach(q=>addQ(q,0));
  /* review material: skip pure question pages and worksheets */
- if(off.length<3&&!(comps.length&&comps.some(c=>c.skills.length))){const b=buildProse(all.replace(/\{\{img:\d+\}\}/g,'').replace(/^(## |• )/gm,''),title);
+ if(!qPage&&off.length<2&&!(comps.length&&comps.some(c=>c.skills.length))){const b=buildProse(all.replace(/\{\{img:\d+\}\}/g,'').replace(/^(## |• )/gm,''),title,kind==='official');
   b.chunks.forEach((t,i)=>L.chunks.push({id:'k'+hash(srcId+i),t,comp:match(t),src:srcId,kind}));
   b.cards.forEach(c=>L.cards.push({id:'c'+hash(srcId+c.f),f:c.f,b:c.b,comp:match(c.f+' '+c.b),src:srcId,kind}));
   b.blanks.forEach(x=>L.blanks.push({id:'b'+hash(srcId+x.t),t:x.t,a:x.a,from:x.from,comp:match(x.from),src:srcId,kind}));
@@ -464,7 +485,7 @@ async function ingest(code,{name,html,text,url,kind}){const L=await loadLib(code
  /* items that had no competency yet get another try now that more competencies are known */
  const m2=compMatcher(L.comps);['qs','chunks','cards','blanks'].forEach(k=>L[k].forEach(x=>{if(!x.comp)x.comp=m2(x.q||x.t||((x.f||'')+' '+(x.b||'')))}));
  const cnt=k=>L[k].filter(x=>x.src===srcId).length;
- src.n={q:cnt('qs'),c:cnt('cards'),b:cnt('blanks'),k:cnt('chunks'),comps:comps.length};
+ src.n={q:cnt('qs'),c:cnt('cards'),b:cnt('blanks'),k:cnt('chunks'),comps:comps.length,noKey};
  L.sources.push(src);S.exams[code]=S.exams[code]||{added:dkey()};
  await saveLib(code);save();return src}
 function removeSource(code,id,quiet){const L=LIB[code];if(!L)return;L.sources=L.sources.filter(s=>s.id!==id);['qs','cards','blanks','chunks'].forEach(k=>L[k]=L[k].filter(x=>x.src!==id));L.comps=L.comps.filter(c=>c.src!==id||L.qs.some(q=>q.comp===c.key));if(!quiet)saveLib(code)}
@@ -523,7 +544,9 @@ async function speak(text,btn){text=String(text).replace(/<[^>]+>/g,' ').replace
   toast('Read aloud is not available in this browser.');end()}catch(e){end();if(e&&e.code&&e.code!=='viewer_stopped')toast('Could not read aloud right now.')}}
 function stopSpeak(){try{tts&&tts.stop()}catch(e){}try{window.DSNative&&window.DSNative.stopSpeak&&window.DSNative.stopSpeak()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}if(speaking&&speaking.classList)speaking.classList.remove('on');speaking=null}
 const SAY={};let sayN=0;const sayId=t=>{const id='s'+(++sayN);SAY[id]=t;return id};
-const qSpeech=q=>q.q.replace(/_{3,}/g,' blank ')+'. '+q.ch.map((c,i)=>`${LET[i]}. ${c}`).join('. ');
+const qSpeech=q=>(q.dir?'Directions: '+q.dir+' ':'')+q.q.replace(/_{3,}/g,' blank ')+'. '+q.ch.map((c,i)=>`${LET[i]}. ${c}`).join('. ');
+/* the best explanation we have for a question: the source's own, or one written by AI (shown with an AI badge) */
+const qExp=q=>q.exp?{t:q.exp,ai:false}:q.aiExp?{t:q.aiExp,ai:true}:null;
 
 /* ================= sync questions to Doomscroll mode (in the app) ================= */
 function deckJSON(){const qs=pool('qs').filter(q=>!q.gen||q.kind!=='official').slice(0,600);return JSON.stringify({format:'doomscroll-deck-v1',name:'FTCE Study '+S.focus.join('+'),questions:qs.map(q=>({id:q.id,q:q.q,choices:q.ch,answer:q.a,explanation:q.exp||'',subtest:EX(q.ex)?.n||''}))})}
@@ -620,8 +643,10 @@ async function pickExam(c){const on=S.focus.includes(c);
 
 /* ================= official material card ================= */
 const grabbing={};
-function officialCard(c){const e=EX(c),L=LIB[c]||emptyLib(c);const off=L.sources.filter(s=>s.kind==='official');const nQ=L.qs.filter(q=>q.kind==='official'&&q.sample).length;
+function officialCard(c){const e=EX(c),L=LIB[c]||emptyLib(c);const noKey=L.sources.reduce((a,s)=>a+(s.n.noKey||0),0);const off=L.sources.filter(s=>s.kind==='official');const nQ=L.qs.filter(q=>q.kind==='official'&&q.sample).length;
  return `<div class="card"><div class="row" style="justify-content:space-between"><div><b>${esc(e.n)}</b><div class="small mute">Test ${c} · ${L.comps.length} competencies · ${nQ} official sample questions · ${off.length} official pages</div></div>${off.length?kbadge('official','loaded'):''}</div>
+  ${L.refresh?`<p class="small" style="color:var(--sun)">The app now reads FTCE question pages better and removed flashcards it had built from question text. ${canDownload()?'Tap Update official materials':'Load your saved FTCE pages again'} to re-read them.</p>`:''}
+  ${noKey?`<p class="small" style="color:var(--sun)">${noKey} questions were found without their answers. ${canDownload()?'Try Update official materials.':'Before saving the Print All Questions page, tap each Answer button so the answers show, or save the page as HTML instead of PDF.'}</p>`:''}
   ${canDownload()?`<div class="row" style="margin-top:10px"><button class="big" data-act="grab" data-c="${c}" ${grabbing[c]?'disabled':''}>${grabbing[c]?'Downloading…':off.length?'Update official materials':'Download official FTCE materials'}</button></div><p class="small mute" id="grab-${c}">${grabbing[c]||'Downloads the competencies, skills and official sample questions from the FTCE website onto this device.'}</p>`
   :`<ol class="small" style="padding-left:1.2em;margin:10px 0">
    <li>Open the official <a href="${prepUrl(e)}" target="_blank" rel="noopener">FTCE preparation page for this test</a>${e.ws?` and the <a href="${wsUrl(e)}" target="_blank" rel="noopener">competencies and skills worksheet</a>`:''}.</li>
@@ -663,17 +688,27 @@ let compCtx=null;
 RENDER.comp=()=>{const {code,key}=compCtx;const e=EX(code),c=findComp(code,key)||{key:'',title:'Other material',skills:[],w:0,num:0};const L=LIB[code];
  S.reviewed[code+'|'+key]=dkey();save();
  const chunks=L.chunks.filter(x=>x.comp===key&&kindOk(x)).sort((a,b)=>(a.kind==='official'?0:1)-(b.kind==='official'?0:1));
- const cards=L.cards.filter(x=>x.comp===key&&kindOk(x)&&!/^Competency /.test(x.f)).slice(0,30);const qn=L.qs.filter(q=>q.comp===key&&kindOk(q)).length;
+ const cards=L.cards.filter(x=>x.comp===key&&kindOk(x)&&!/^Competency /.test(x.f)).slice(0,20);const qn=L.qs.filter(q=>q.comp===key&&kindOk(q)).length;
+ const worked=L.qs.filter(q=>q.comp===key&&kindOk(q)&&!q.gen).sort((a,b)=>(b.sample||0)-(a.sample||0)).slice(0,20).map(q=>({...q,ex:code}));const needExp=worked.filter(q=>!qExp(q)).length;
  const head=`${c.num?`Competency ${c.num}: `:''}${c.title}`;const ai=S.ai[`${code}|${key}|explain`],tr=S.ai[`${code}|${key}|tricky`];
  $('#v-comp').innerHTML=`<div class="row"><button class="ghost" data-act="nav" data-v="learn">Back</button><span class="small mute">${esc(e.n)}</span></div>
  <h2 style="margin-top:12px">${esc(head)}</h2><div class="row">${c.w?`<span class="badge b-coach">About ${c.w}% of the test</span>`:''}${c.src?kbadge(L.sources.find(s=>s.id===c.src)?.kind||'official'):''}${spkBtn(sayId(head+'. Skills: '+c.skills.join('. ')),'Listen')}</div>
  ${c.skills.length?`<div class="card" style="margin-top:12px"><b>Skills tested</b><ol style="margin:6px 0 0;padding-left:1.3em">${c.skills.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>`:''}
  <h3 style="margin-top:18px">Review</h3>${chunks.length?`<div class="col">${chunks.slice(0,40).map((x,i)=>`<div class="passage"><div class="head">${kbadge(x.kind)}${spkBtn(sayId(x.t))}</div>${esc(x.t)}</div>`).join('')}</div>`:'<p class="mute small">No review passages matched this competency yet. Add official guide pages or your own notes in the Library.</p>'}
+ <h3 style="margin-top:18px">Sample questions, worked through</h3>${worked.length?`<p class="small mute">Read the question, think of your answer, then open it to see the answer and how to reach it.</p>${needExp?`<button data-act="aiExplainComp" style="margin-bottom:8px">${aiBadge} Explain all ${needExp} answers</button>`:''}<div class="col">${worked.map(workedHTML).join('')}</div>`:'<p class="mute small">No questions for this competency yet.</p>'}
  ${cards.length?`<h3 style="margin-top:18px">Key terms</h3><div class="col">${cards.map(x=>`<div class="passage"><div class="head"><b>${esc(x.f)}</b>${spkBtn(sayId(x.f+'. '+x.b))}</div>${esc(x.b)}</div>`).join('')}</div>`:''}
  <div class="card" style="margin-top:18px"><h3>Check yourself</h3><p class="small mute">${qn} questions for this competency.</p><div class="row"><button class="big" data-act="run" data-m="learn" data-c="${code}" data-k="${esc(key)}" ${qn?'':'disabled'}>Quiz me on this</button><button data-act="run" data-m="cards" data-c="${code}" data-k="${esc(key)}">Flashcards</button><button data-act="run" data-m="listen" data-c="${code}" data-k="${esc(key)}" ${chunks.length?'':'disabled'}>Listen &amp; learn</button></div></div>
  <div class="card" style="margin-top:12px"><h3>${aiBadge} Help from AI</h3><p class="small mute">AI answers are marked AI. They use only this competency, its skills and the official sample questions you loaded.</p>
   <div class="row"><button data-act="aiComp" data-mode="explain">Explain it simply</button><button data-act="aiComp" data-mode="tricky">Tricky question types &amp; best strategies</button></div>
   <div id="aiOut">${ai?aiExplainHTML(ai):''}${tr?aiTrickyHTML(tr):''}</div></div>`};
+function expHTML(q){const e=qExp(q);return e?`<div class="passage" style="margin-top:8px;${e.ai?'border:2px solid var(--plum)':''}"><div class="head">${e.ai?aiBadge+' <b>Explanation</b>':'<b>Explanation</b>'}${spkBtn(sayId(e.t))}</div>${esc(e.t)}</div>`:`<button class="ghost" data-act="explainQ" data-q="${q.id}" data-c="${q.ex}" style="margin-top:8px">${aiBadge} Explain the answer</button>`}
+function workedHTML(q){const c=coachFigure(q,findComp(q.ex,q.comp));const full=(q.dir?q.dir+' ':'')+q.q;const long=full.length>150;
+ return `<details class="passage"><summary style="cursor:pointer;font-weight:700">${kbadge(q.kind,q.sample?'sample':'')} ${esc(full.slice(0,150))}${long?'…':''}</summary>
+ <div style="margin-top:8px">${long?`${q.dir?`<p class="small mute">Directions: ${esc(q.dir)}</p>`:''}<p style="white-space:pre-line">${esc(q.q)}</p>`:''}${(q.img||[]).map(u=>/^https:|^data:image/.test(u)?`<img src="${esc(u)}" alt="Image from the official question" style="max-width:100%;background:#fff;border-radius:8px" onerror="this.remove()">`:'').join('')}
+ <ol type="A" style="padding-left:1.4em">${q.ch.map((x,i)=>`<li style="${i===q.a?'color:var(--sea);font-weight:800':''}">${esc(x)}${i===q.a?' ✓':''}</li>`).join('')}</ol>
+ <div class="row">${spkBtn(sayId(qSpeech(q)+'. The answer is '+LET[q.a]+'. '+q.ch[q.a]))}</div>
+ <div id="exp-${q.id}">${expHTML(q)}</div>
+ <details style="margin-top:8px"><summary class="small" style="cursor:pointer">${coachBadge} How to figure it out</summary><div class="col small" style="margin-top:6px">${c.steps.map((s,i)=>`<div class="step"><span class="n">${i+1}</span><div>${s}</div></div>`).join('')}</div></details></div></details>`}
 const aiExplainHTML=a=>`<div class="passage" style="margin-top:10px;border:2px solid var(--plum)"><div class="head">${aiBadge} <b>Plain-language overview</b>${spkBtn(sayId(a.text))}</div>${esc(a.text)}</div>`;
 const aiTrickyHTML=a=>`<div class="col" style="margin-top:10px">${(a.patterns||[]).map(p=>`<div class="passage" style="border:2px solid var(--plum)"><div class="head">${aiBadge} <b>${esc(p.name)}</b>${spkBtn(sayId(`${p.name}. ${p.why}. ${p.tip}`))}</div><p>${esc(p.why)}</p>${p.tip?`<p><b>Tip:</b> ${esc(p.tip)}</p>`:''}<div class="row">${(p.strategies||[]).filter(s=>STRATS[s]).map(s=>`<button class="chip" data-act="stratInfo" data-s="${s}">${STRATS[s].n}</button>`).join('')}</div></div>`).join('')}</div>`;
 
@@ -714,7 +749,7 @@ let addFor=null,addKind='';
 async function addFiles(files){const c=addFor;const msg=t=>{const e=$('#lib-'+c)||$('#grab-'+c);if(e)e.textContent=t};let n=0;
  for(const f of files){try{msg('Reading '+f.name+'…');const r=await readFile(f,msg);let src;
   if(/\.(csv|json)$/i.test(f.name)){const qs=bankFrom(r.text||'',f.name);if(qs.length){src=await ingestBank(c,f.name,qs)}}
-  if(!src)src=await ingest(c,{name:f.name,...r,kind:addKind||undefined});n++;if(src.kind==='official')S.hadOfficial=1;msg(`Added ${f.name}: ${src.n.q} questions, ${src.n.k} passages${src.n.comps?`, ${src.n.comps} competencies`:''}.`)}
+  if(!src)src=await ingest(c,{name:f.name,...r,kind:addKind||undefined});n++;if(src.kind==='official'){S.hadOfficial=1;if(LIB[c].refresh){delete LIB[c].refresh;await saveLib(c)}}msg(`Added ${f.name}: ${src.n.q} questions, ${src.n.k} passages${src.n.comps?`, ${src.n.comps} competencies`:''}.`)}
   catch(err){msg(err.message||('Could not read '+f.name))}}
  save();checkAch();if(cur==='onboard')RENDER.onboard();else if(cur==='lib'){const keep=$('#lib-'+c)?.textContent;RENDER.lib();const e=$('#lib-'+c);if(e)e.textContent=keep}}
 function bankFrom(t,name){try{if(name.toLowerCase().endsWith('.json')){const j=JSON.parse(t);const a=Array.isArray(j)?j:j.questions;return (a||[]).map(x=>({q:String(x.q||x.question||''),ch:(x.choices||[]).map(String),a:+(x.answer??x.ans??0),exp:String(x.explanation||x.exp||'')})).filter(q=>q.q&&q.ch.length>=2&&q.a>=0&&q.a<q.ch.length)}
@@ -789,7 +824,7 @@ function drawQ(q,o={}){R.q=q;R.qo=o;R.qAns=false;R.qStart=Date.now();R.torn=null
  const strat=!o.noStrat&&(S.set.strat||o.keywords);const comp=findComp(q.ex,q.comp);const ts=qTypes(q);
  const stem=esc(q.q);const say=sayId(qSpeech(q));
  stage().innerHTML=`<div class="qhead">${kbadge(q.kind,q.sample?'sample question':q.gen?(q.kind==='official'?'built from the guide':'built from your file'):'')}${comp?`<span class="badge">${comp.num?'Comp. '+comp.num+': ':''}${esc(comp.title.slice(0,48))}${comp.title.length>48?'…':''}</span>`:''}${S.focus.length>1?`<span class="badge">${q.ex}</span>`:''}${spkBtn(say)}</div>${o.head||''}
- <p class="stem">${strat?hl(stem):stem}</p>${(q.img||[]).map(u=>/^https:|^data:image/.test(u)?`<img src="${esc(u)}" alt="Image from the official question" onerror="this.remove()">`:'').join('')}
+ ${q.dir?`<p class="small mute" style="margin:6px 0 0">Directions: ${esc(q.dir)}</p>`:''}<p class="stem">${strat?hl(stem):stem}</p>${(q.img||[]).map(u=>/^https:|^data:image/.test(u)?`<img src="${esc(u)}" alt="Image from the official question" onerror="this.remove()">`:'').join('')}
  ${strat&&!o.sim?`<div class="stratbox"><div class="small"><b>Question type:</b> ${ts.map(t=>esc(t.n)).join(', ')} · <b>Try:</b> ${[...new Set(ts.flatMap(t=>t.s))].slice(0,3).map(s=>`<button class="chip" style="min-height:32px;padding:2px 10px;font-size:13px" data-act="stratInfo" data-s="${s}">${STRATS[s].n}</button>`).join(' ')}</div>
   <div class="coachrow"><button data-act="coach" data-k="figure">How would I figure this out?</button><button data-act="coach" data-k="blank">I'm blanking</button><button data-act="coach" data-k="torn">Torn between two</button></div></div>`:''}
  ${o.predict?'<div id="predict" class="card"><p class="small mute">Predict the answer in your head first.</p><button data-act="reveal">Show choices</button></div>':''}
@@ -801,10 +836,10 @@ function answerQ(i){if(!R||!R.q)return;if(R.torn){tornPick(i);return}if(R.qAns)r
  $$('#stage .ch').forEach((el,j)=>{if(j===q.a)el.classList.add('right');else if(j===i)el.classList.add('wrong')});
  if(ok){if(o.review){S.errors=S.errors.filter(x=>x!==q.id);S.stats.fixed++;award(3,'review')}else award(2,R.method)}
  save();if(o.onDone)return o.onDone(ok);
- const ts=qTypes(q);const exp=q.exp?`<p>${esc(q.exp)}</p>`:'';
+ const ts=qTypes(q);const exp=`<div id="exp-${q.id}">${expHTML(q)}</div>`;
  $('#fb').innerHTML=`<div class="card" style="border:2px solid ${ok?'var(--sea)':'var(--coral)'}"><p><b class="${ok?'ok':'no'}">${ok?'Correct!':'Not quite.'}</b> ${q.kind==='official'&&q.sample?`The official answer is <b>${LET[q.a]}</b>.`:`The answer is <b>${LET[q.a]}. ${esc(q.ch[q.a])}</b>`}</p>${exp}
   ${S.set.strat?`<p class="small"><b>Strategy that fits:</b> ${STRATS[ts[0].s[0]].n}. ${esc(STRATS[ts[0].s[0]].tip)}</p>`:''}
-  <div class="row">${spkBtn(sayId((ok?'Correct. ':'Not quite. ')+'The answer is '+LET[q.a]+'. '+q.ch[q.a]+'. '+(q.exp||'')))}<button class="ghost" data-act="coach" data-k="why">${ok?'Walk me through it':'Why? Coach me'}</button></div></div>
+  <div class="row">${spkBtn(sayId((ok?'Correct. ':'Not quite. ')+'The answer is '+LET[q.a]+'. '+q.ch[q.a]+'. '+(qExp(q)?.t||'')))}<button class="ghost" data-act="coach" data-k="why">${ok?'Walk me through it':'Why? Coach me'}</button></div></div>
   <div class="row" style="margin-top:10px"><button class="big" data-act="nextQ">Next</button></div>`;$('#fb .big').focus()}
 
 /* ---- coach sheet ---- */
@@ -870,10 +905,16 @@ function simFinish(){const s=R.sim;if(!s)return;let right=0;const byC={};s.qs.fo
  doneScreen(`${pct}% · ${right} of ${s.qs.length}`,`<p class="mute">Time used ${fmt(s.used)} of ${fmt(s.limit)}.</p><div class="col" style="margin-top:8px">${Object.entries(byC).map(([k,b])=>{const [c,kk]=k.split('|');const cp=findComp(c,kk);return `<div><div class="row" style="justify-content:space-between"><span class="small">${esc(cp?cp.title:'Other')}</span><span class="small mute">${b.c}/${b.a}</span></div><div class="bar"><i style="width:${b.c/b.a*100}%;background:${b.c/b.a<.6?'var(--coral)':'var(--sea)'}"></i></div></div>`}).join('')}</div><p class="small mute" style="margin-top:10px">Missed questions were added to Mistake review, where the coach can walk you through each one.</p>`)}
 /* flashcards */
 const IV=[0,1,3,7,14,30];
-function cardList(o){const c=pool('cards',compFilter(o)).map(x=>({id:x.id,f:x.f,b:x.b,kind:x.kind,ex:x.ex,comp:x.comp}));const q=pool('qs',compFilter(o)).filter(q=>!q.gen&&q.ch[q.a]&&q.ch[q.a].length<160).slice(0,80).map(q=>({id:'qc'+q.id,f:q.q,b:'Answer: '+q.ch[q.a]+(q.exp?'\n'+q.exp:''),kind:q.kind,ex:q.ex,comp:q.comp}));return [...c,...q]}
-START.cards=()=>{const all=cardList(R.opts);const t=dkey();const due=all.filter(c=>{const p=S.cardProg[c.id];return !p||p.due<=t});R.cq=shuffle(due.length?due:all).slice(0,40);R.ci=0;R.total=R.cq.length;R.done=0;if(!R.total){noQs();return}STEP.cards()};
+function cardList(o){const q=pool('qs',compFilter(o)).filter(q=>!q.gen&&q.ch[q.a]).sort((a,b)=>(b.sample||0)-(a.sample||0)).slice(0,120).map(q=>({id:'qc'+q.id,qid:q.id,q,f:(q.dir?q.dir+'\n':'')+q.q,b:q.ch[q.a],kind:q.kind,ex:q.ex,comp:q.comp}));
+ const c=pool('cards',compFilter(o)).map(x=>({id:x.id,f:x.f,b:x.b,kind:x.kind,ex:x.ex,comp:x.comp}));return [...q,...c]}
+START.cards=()=>{const all=cardList(R.opts);const t=dkey();const due=all.filter(c=>{const p=S.cardProg[c.id];return !p||p.due<=t});const use=due.length?due:all;R.cq=[...shuffle(use.filter(c=>c.q)),...shuffle(use.filter(c=>!c.q))].slice(0,40);R.ci=0;R.total=R.cq.length;R.done=0;if(!R.total){noQs();return}STEP.cards()};
+function cardBack(c){if(!c.q)return `<p>${esc(c.b)}</p>`;const q=c.q;return `<p class="small mute">Correct answer</p><p style="font-size:20px;font-weight:800;color:var(--sea)">${LET[q.a]}. ${esc(q.ch[q.a])}</p><div id="exp-${q.id}">${expHTML(q)}</div>`}
 STEP.cards=()=>{if(R.ci>=R.cq.length){doneScreen('Deck done','<p class="mute">Cards you marked Again will come back first next time.</p>','Another deck');return}const c=R.cq[R.ci];R.card=c;R.flipped=false;R.done=R.ci;updRun();
- stage().innerHTML=`<div class="qhead">${kbadge(c.kind)}${spkBtn(sayId(c.f),'Front')}${spkBtn(sayId(c.b),'Back')}</div><button class="flip" data-act="flip">${esc(c.f)}</button><p class="small mute" style="text-align:center">Tap the card to flip · ${R.ci+1} of ${R.cq.length}</p><div class="row" id="rate" hidden style="justify-content:center"><button data-act="rate" data-g="0" style="background:var(--coral)">Again</button><button data-act="rate" data-g="1">Hard</button><button data-act="rate" data-g="2" style="background:var(--sea);color:#10282c">Easy</button></div>`;
+ const backSay=c.q?'The answer is '+LET[c.q.a]+'. '+c.q.ch[c.q.a]+'. '+(qExp(c.q)?.t||''):c.b;
+ stage().innerHTML=`<div class="qhead">${kbadge(c.kind,c.q&&c.q.sample?'sample question':'')}${spkBtn(sayId(c.f),'Front')}${spkBtn(sayId(backSay),'Back')}</div>
+ <div class="flip" id="cardFront" data-act="flip" role="button" tabindex="0"><div><p class="small mute" style="font-family:Nunito,system-ui,sans-serif">${c.q?'Question · think of your answer, then tap':'Term · tap to see the meaning'}</p><div style="white-space:pre-line;font-size:${c.f.length>220?17:21}px">${esc(c.f)}</div></div></div>
+ <div class="card" id="cardBack" hidden style="border:2px solid var(--sea);margin-top:10px">${cardBack(c)}</div>
+ <p class="small mute" style="text-align:center">${R.ci+1} of ${R.cq.length}</p><div class="row" id="rate" hidden style="justify-content:center"><button data-act="rate" data-g="0" style="background:var(--coral)">Again</button><button data-act="rate" data-g="1">Hard</button><button data-act="rate" data-g="2" style="background:var(--sea);color:#10282c">Easy</button></div>`;
  if(S.set.autoRead)setTimeout(()=>speak(c.f,stage().querySelector('.spk')),250)};
 /* fill the blank */
 START.blank=()=>{R.bl=shuffle(pool('blanks',compFilter(R.opts))).slice(0,15);R.bi=0;R.total=R.bl.length;R.done=0;if(!R.total){noQs();return}STEP.blank()};
@@ -885,7 +926,7 @@ STEP.listen=()=>{if(R.opts.comp!=null&&R.li>=R.ch.length){doneScreen('All passag
  stage().innerHTML=`<div class="qhead">${kbadge(c.kind)}<span class="small mute">Passage ${R.li%R.ch.length+1} of ${R.ch.length}</span></div><div class="passage" style="font-size:18px">${esc(c.t)}</div><div class="row" style="margin-top:12px">${spkBtn(sayId(c.t),'Play')}<button class="big" data-act="listenNext">Next passage</button><button data-act="listenCheck">Quick check</button></div><div id="lcheck"></div>`;
  setTimeout(()=>{const b=stage().querySelector('.spk');if(b&&R&&R.lc===c)speak(c.t,b)},200)};
 /* match game */
-START.match=()=>{const src=cardList(R.opts).filter(c=>c.f.length<=110&&c.b.length<=150);if(src.length<3){noQs();return}const pairs=shuffle(src).slice(0,5).map(c=>({...c,b:c.b.replace(/^Answer: /,'').split('\n')[0]}));
+START.match=()=>{const src=cardList(R.opts).filter(c=>c.f.length<=140&&c.b.length<=120);if(src.length<3){noQs();return}const pairs=shuffle(src).slice(0,5);
  R.mt={pairs,left:shuffle(pairs.map((p,i)=>i)),right:shuffle(pairs.map((p,i)=>i)),sel:null,got:0,t0:Date.now(),miss:0};R.total=pairs.length;R.done=0;drawMatch()};
 function drawMatch(){const m=R.mt;stage().innerHTML=`<p class="small mute">Tap a card on the left, then its match on the right.</p><div class="match"><div class="col">${m.left.map(i=>`<button data-act="mL" data-i="${i}" class="${m.done&&m.done.includes(i)?'done':''}">${esc(m.pairs[i].f)}</button>`).join('')}</div><div class="col">${m.right.map(i=>`<button data-act="mR" data-i="${i}" class="${m.done&&m.done.includes(i)?'done':''}">${esc(m.pairs[i].b)}</button>`).join('')}</div></div>`}
 STEP.match=()=>START.match();
@@ -939,7 +980,7 @@ ACT.setGoal=b=>{S.set.goal=+b.dataset.g;while(S.set.splits>1&&S.set.goal/S.set.s
 ACT.setSplits=b=>{S.set.splits=+b.dataset.n;save();RENDER[cur]()};ACT.setHow=b=>{S.set.how=b.dataset.k;save();RENDER[cur]()};
 ACT.setCount=b=>{S.set.count=+b.dataset.n;save();RENDER.practice()};
 ACT.grab=async b=>{const c=b.dataset.c;const msg=t=>{grabbing[c]=t;const e=$('#grab-'+c);if(e)e.textContent=t};msg('Starting…');b.disabled=true;b.textContent='Downloading…';
- try{const got=await grabOfficial(c,msg);delete grabbing[c];if(got.length)S.hadOfficial=1;save();checkAch();const L=LIB[c];RENDER[cur]();const e=$('#grab-'+c);if(e)e.textContent=got.length?`Done: ${got.length} official pages, ${L.comps.length} competencies, ${L.qs.filter(q=>q.sample).length} official sample questions.`:'No official pages were found for this test. Try the links on the preparation page.'}
+ try{const got=await grabOfficial(c,msg);delete grabbing[c];const L=LIB[c];if(got.length){S.hadOfficial=1;delete L.refresh;await saveLib(c)}save();checkAch();RENDER[cur]();const e=$('#grab-'+c);if(e)e.textContent=got.length?`Done: ${got.length} official pages, ${L.comps.length} competencies, ${L.qs.filter(q=>q.sample).length} official sample questions.`:'No official pages were found for this test. Try the links on the preparation page.'}
  catch(err){delete grabbing[c];RENDER[cur]();const e=$('#grab-'+c);if(e)e.textContent='Download failed: '+err.message+'. Check the internet connection and try again.'}};
 ACT.addFiles=b=>{addFor=b.dataset.c;addKind=b.dataset.k||'';$('#fileIn').click()};
 $('#fileIn').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)await addFiles(fs)});
@@ -972,7 +1013,7 @@ ACT.endRun=()=>{closeModal();endRun()};
 ACT.toggleStrat=b=>{S.set.strat=!S.set.strat;save();b.classList.toggle('on',S.set.strat);b.textContent='Strategy '+(S.set.strat?'on':'off');if(R&&R.q&&!R.qAns&&!R.qo.sim&&!R.qo.noStrat)drawQ(R.q,R.qo)};
 ACT.drillGo=()=>STEP.drill();ACT.drillPick=b=>{R.opts.strat=b.dataset.s;START.drill()};
 ACT.speedGo=()=>{const qs=pickQs(8);if(!qs.length){noQs();return}R.sp={qs,i:0,t0:Date.now(),right:0,limit:qs.reduce((a,q)=>a+pace(q.ex),0)/2};R.total=qs.length;R.tickFn=()=>{const b=$('#sbar');if(b&&R.sp)b.style.width=Math.min(100,(Date.now()-R.sp.t0)/10/R.sp.limit)+'%'};STEP.speed()};
-ACT.flip=b=>{R.flipped=!R.flipped;b.classList.toggle('back',R.flipped);b.textContent=R.flipped?R.card.b:R.card.f;$('#rate').hidden=false;if(S.set.autoRead)speak(b.textContent,stage().querySelectorAll('.spk')[R.flipped?1:0])};
+ACT.flip=()=>{R.flipped=!R.flipped;$('#cardBack').hidden=!R.flipped;$('#rate').hidden=false;if(R.flipped){$('#cardBack').scrollIntoView({block:'nearest',behavior:'smooth'});if(S.set.autoRead)speak($('#cardBack').textContent,stage().querySelectorAll('.spk')[1])}};
 ACT.rate=b=>{const g=+b.dataset.g,c=R.card,p=S.cardProg[c.id]||{box:0};if(g===0){p.box=0;p.due=dkey();if(R.cq.length<80)R.cq.push(c)}else if(g===1)p.due=dkey(addDays(new Date(),1));else{p.box=Math.min(5,p.box+1);p.due=dkey(addDays(new Date(),IV[p.box]));award(1,'cards')}S.cardProg[c.id]=p;R.ci++;save();if(!boundary())STEP.cards()};
 ACT.hint=()=>{if(R.blank)$('#bfb').innerHTML=`<p class="small">Starts with “${esc(R.blank.a[0])}”, ${R.blank.a.length} letters.</p>`};
 ACT.listenNext=()=>{stopSpeak();S.listenIdx++;R.li++;award(1,'listen');if(!boundary())STEP.listen()};
@@ -986,6 +1027,18 @@ ACT.mR=b=>{const m=R.mt;if(m.sel==null){toast('Tap a card on the left first.');r
  else{m.miss++;b.classList.add('bad');setTimeout(()=>b.classList.remove('bad'),400)}};
 ACT.efin=()=>{R.tickFn=null;stage().innerHTML=`<div class="card"><h2>Score your essay</h2><p class="small mute">Check each one you honestly met. +2 each.</p>${RUB.map(r=>`<label class="toggle"><span>${r}</span><input type="checkbox" class="rub"></label>`).join('')}<button class="big" data-act="escore">Save score</button></div>`};
 ACT.escore=()=>{const n=$$('.rub').filter(c=>c.checked).length;award(n*2,'essay');if(n===5)S.stats.essays++;checkAch();doneScreen(`${n} of 5 on the checklist`,`<p>${n===5?'Full marks on your checklist!':'Pick one unchecked item to focus on next time.'}</p>`,'Another prompt')};
+/* explanations for official questions, written by AI on request and saved with the question (shown with an AI badge) */
+async function explainQs(code,ids){const L=LIB[code];const qs=ids.map(id=>L.qs.find(q=>q.id===id)).filter(Boolean);if(!qs.length)return 0;const e=EX(code);
+ const p=`You explain answers to official sample questions from the Florida Teacher Certification Examination ${e.n} (test ${e.c}).
+For each question, explain in 2 to 4 short sentences why the correct answer is right, and in one sentence why the most tempting wrong choice is wrong. Plain language for a test-taker. Do not change the correct answer.
+${qs.map((q,i)=>{const c=findComp(code,q.comp);return `Question ${i+1}${c?` (competency: ${c.title})`:''}\n${q.dir?'Directions: '+q.dir+'\n':''}${q.q}\n${q.ch.map((x,j)=>`${LET[j]}. ${x}`).join('\n')}\nCorrect answer: ${LET[q.a]}`}).join('\n\n')}
+Return only JSON: {"explanations":[{"n":1,"text":"..."}]}`;
+ const j=await aiJSON(p);let n=0;(j.explanations||[]).forEach(x=>{const q=qs[(+x.n||0)-1];if(q&&x.text){q.aiExp=String(x.text);n++}});await saveLib(code);return n}
+const refreshExp=(code,id)=>{const L=LIB[code],q=L&&L.qs.find(x=>x.id===id);if(!q)return;$$('#exp-'+id).forEach(el=>el.innerHTML=expHTML({...q,ex:code}));if(R&&R.q&&R.q.id===id)R.q.aiExp=q.aiExp;if(R&&R.card&&R.card.q&&R.card.q.id===id)R.card.q.aiExp=q.aiExp};
+ACT.explainQ=async b=>{const code=b.dataset.c||(R&&R.q&&R.q.ex)||S.focus[0],id=b.dataset.q;b.disabled=true;b.textContent='Thinking…';
+ try{await explainQs(code,[id]);refreshExp(code,id)}catch(err){b.disabled=false;b.textContent='Try again';toast(err.message)}};
+ACT.aiExplainComp=async b=>{const {code,key}=compCtx;const L=LIB[code];const ids=L.qs.filter(q=>q.comp===key&&!q.gen&&!qExp(q)).map(q=>q.id).slice(0,20);b.disabled=true;b.textContent='Thinking…';
+ try{for(let i=0;i<ids.length;i+=8)await explainQs(code,ids.slice(i,i+8));RENDER.comp()}catch(err){b.disabled=false;b.textContent='Try again';toast(err.message)}};
 ACT.aiComp=async b=>{const {code,key}=compCtx;const comp=findComp(code,key);if(!comp){toast('Pick a competency with official skills first.');return}const out=$('#aiOut');const mode=b.dataset.mode;b.disabled=true;const old=b.textContent;b.textContent='Thinking…';
  try{if(mode==='explain'){const t=await aiText(`Explain this competency from the official FTCE ${EX(code).n} (test ${code}) competencies and skills to a test-taker in plain language. Use only what is given; do not add facts about the exam. 120 to 200 words, plain text, no markdown.\nCompetency: ${comp.title}\nSkills: ${comp.skills.join('; ')}`);S.ai[`${code}|${key}|explain`]={at:dkey(),text:t}}
   else S.ai[`${code}|${key}|tricky`]=await aiTricky(code,comp);save();RENDER.comp()}
