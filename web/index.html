@@ -678,29 +678,92 @@ RENDER.home=()=>{const v=$('#v-home');if(!S.focus.length){v.innerHTML=`<div clas
  <div class="card" style="margin-top:12px"><h3>Your trickiest question types</h3>${tt.length?tt.map(x=>`<p><b>${esc(x.T.n)}</b> <span class="small mute">missed ${x.miss} of ${x.a}</span><br>${x.T.s.slice(0,3).map(s=>`<button class="chip" data-act="stratInfo" data-s="${s}">${STRATS[s].n}</button>`).join(' ')}</p>`).join(''):'<p class="mute small">Answer a few questions and the app will show which kinds of questions trip you up, and the strategies that fit them.</p>'}</div>`};
 
 /* ================= learn ================= */
+/* ================= tricky questions ================= */
+/* what each kind of question does to trick you, and how to beat it (general advice written for this app) */
+const TRAPS={
+ negative:{trap:'It asks for the choice that does NOT fit. Readers in a hurry skip the NOT and pick a true statement.',how:['Circle NOT, EXCEPT or LEAST.','Mark each choice true or false for the question.','The odd one out is the answer.']},
+ best:{trap:'Several choices are reasonable things to do. Only one is the BEST, MOST or FIRST for this exact situation.',how:['Say what the question wants to happen.','Ask which choice does that most directly, or has to come before the others.','Pick that one, even if another choice is also true.']},
+ similar:{trap:'Two choices are nearly identical, so it is easy to grab the wrong twin.',how:['Find the one or two words that differ.','Test only that difference against the question.']},
+ absolute:{trap:'A choice sounds confident but uses an absolute word (always, never, only) that makes it false.',how:['Look for an exception.','If you can think of one, the absolute choice is wrong.']},
+ scenario:{trap:'A choice sounds caring, strict or professional but does not solve the actual problem in the scenario.',how:['Restate the goal of the scenario in your own words.','Cross out choices that wait, punish, or pass the problem to someone else.','Pick the action that serves the goal first, using evidence about the student.']},
+ long:{trap:'A long choice is mostly right but has one wrong part hidden in it.',how:['Split each choice into parts.','One wrong part makes the whole choice wrong.']},
+ passage:{trap:'A choice is true in real life, or sounds like the passage, but the text does not actually say it.',how:['Point to the line that proves your choice.','No line, no pick.']},
+ math:{trap:'A wrong choice matches a common mistake, like using the wrong formula or stopping one step early.',how:['Estimate first.','Check that your answer is the quantity asked for.','Plug it back into the problem.']},
+ grammar:{trap:'A choice fixes one error but creates another, or changes the meaning of the sentence.',how:['Read the whole sentence with your choice.','Check every rule, not just the obvious one.']},
+ vocab:{trap:'The most common meaning of the word is offered as a choice, but the text uses a different meaning.',how:['Swap each choice into the sentence.','Let the context clues decide.']}
+};
+const TRAP_W={negative:2,best:1,similar:2,absolute:1,scenario:1,long:1,passage:1,math:1,grammar:1,vocab:1};
+function trickInfo(q){const at=S.att[q.id];const missed=!!(at&&at.n&&at.c/at.n<.5);
+ if(q.aiTrick)return {level:Math.max(1,Math.min(3,+q.aiTrick.level||1)),ai:true,trap:q.aiTrick.trap,tempting:q.aiTrick.tempting,how:q.aiTrick.how||[],missed};
+ const ts=qTypes(q).filter(t=>TRAPS[t.id]);const score=ts.reduce((a,t)=>a+(TRAP_W[t.id]||0),0)+(missed?2:0);
+ return {level:score>=4?3:score>=2?2:1,ai:false,traps:ts.map(t=>({n:t.n,...TRAPS[t.id]})),missed}}
+const trickBadge=t=>t.level>=3?'<span class="badge" style="background:var(--coral);color:#fff">Very tricky</span>':t.level===2?'<span class="badge" style="background:#e8a23a;color:#1b2b2e">Tricky</span>':'';
+function trickHTML(q,open){const t=trickInfo(q);if(t.level<2&&!t.ai)return '';
+ const body=t.ai?`<p><b>The trick:</b> ${esc(t.trap)}${t.tempting&&LET.indexOf(String(t.tempting).toUpperCase())>=0?` <span class="small mute">(tempting wrong choice: ${esc(String(t.tempting).toUpperCase())})</span>`:''}</p><b>How to figure it out</b><ol style="margin:4px 0;padding-left:1.3em">${t.how.map(h=>`<li>${esc(h)}</li>`).join('')}</ol>`
+  :t.traps.map(x=>`<p><b>The trick (${esc(x.n)}):</b> ${x.trap}</p><ol style="margin:4px 0 8px;padding-left:1.3em">${x.how.map(h=>`<li>${h}</li>`).join('')}</ol>`).join('');
+ const say=t.ai?`The trick: ${t.trap}. How to figure it out: ${t.how.join('. ')}`:t.traps.map(x=>`The trick: ${x.trap} ${x.how.join(' ')}`).join(' ');
+ return `<div class="passage" style="margin-top:8px;border:2px solid ${t.ai?'var(--plum)':'var(--coral)'}"><div class="head"><span>${trickBadge(t)} ${t.ai?aiBadge:coachBadge}${t.missed?' <span class="badge">you missed this before</span>':''}</span>${spkBtn(sayId(say))}</div>${body}</div>`}
+
+/* which official skill a question or passage is about */
+function skillMatcher(skills){if(!skills.length)return ()=>-1;const m=compMatcher(skills.map((s,i)=>({key:String(i),title:s,skills:[]})));return t=>{const k=m(t);return k===''?-1:+k}}
+const estQs=(e,c)=>c.w&&!e.subs?Math.max(1,Math.round(c.w/100*e.q)):0;
+
+/* ================= learn ================= */
 RENDER.learn=()=>{const v=$('#v-learn');if(!S.focus.length){v.innerHTML='<div class="card"><p>Pick an exam first.</p><button class="big" data-act="openExams">Choose an exam</button></div>';return}
- v.innerHTML=`<h2>Learn</h2><p class="mute">Each competency: review the skills and material, then answer questions at the end.</p>`+S.focus.map(c=>{const e=EX(c),cs=[...compsOf(c)].sort((a,b)=>(a.sec||'').localeCompare(b.sec||'')||a.num-b.num);const L=LIB[c];
+ v.innerHTML=`<h2>Learn</h2><p class="mute">Each competency is a lesson: what the exam tests, a study guide for every skill, the tricky questions, then questions at the end.</p>`+S.focus.map(c=>{const e=EX(c),cs=[...compsOf(c)].sort((a,b)=>(a.sec||'').localeCompare(b.sec||'')||a.num-b.num);const L=LIB[c];
   const un=L?L.qs.filter(q=>!q.comp&&kindOk(q)).length+L.chunks.filter(x=>!x.comp&&kindOk(x)).length:0;
-  return `<h3 style="margin-top:18px">${esc(e.n)}</h3>${cs.length?`<div class="list">${cs.map((k,i)=>{const a=compAcc(c,k.key),qn=L.qs.filter(q=>q.comp===k.key&&kindOk(q)).length,pn=L.chunks.filter(x=>x.comp===k.key&&kindOk(x)).length;const sec=k.sec&&(i===0||cs[i-1].sec!==k.sec)?`<p class="small mute" style="margin:10px 0 0">${esc(k.sec)}</p>`:'';
-   return `${sec}<button class="comp" data-act="openComp" data-c="${c}" data-k="${esc(k.key)}"><span class="t">${k.num?`Competency ${k.num}: `:''}${esc(k.title)}${S.reviewed[c+'|'+k.key]?' ✓':''}</span><span class="w">${k.w?k.w+'%':''}</span><span class="small mute" style="grid-column:1/-1">${qn} questions · ${pn} review passages · ${a==null?'not practiced yet':Math.round(a*100)+'% right'}</span><span class="bar"><i style="width:${Math.round((a||0)*100)}%"></i></span></button>`}).join('')}${un?`<button class="comp" data-act="openComp" data-c="${c}" data-k=""><span class="t">Other material (not matched to a competency)</span><span class="small mute" style="grid-column:1/-1">${un} items</span></button>`:''}</div>`
+  const blueprint=cs.length?`<div class="card" style="margin-top:10px"><b>What's on the exam</b><p class="small mute">Test ${e.c} · ${e.essay&&e.q===1?'1 essay':e.q+' questions'} · ${e.min} minutes${e.subs?' · '+esc(e.subs):''}</p>${cs.map(k=>`<div style="margin:6px 0"><div class="row" style="justify-content:space-between"><span class="small">${k.num?k.num+'. ':''}${esc(k.title)}</span><span class="small" style="color:var(--sun);font-weight:800">${k.w?k.w+'%':''}${estQs(e,k)?` · ~${estQs(e,k)} q`:''}</span></div><div class="bar"><i style="width:${k.w||0}%;background:var(--sun)"></i></div></div>`).join('')}<p class="small mute">Percentages are from the official FTCE competencies and skills. Question counts are estimates.</p></div>`:'';
+  return `<h3 style="margin-top:18px">${esc(e.n)}</h3>${blueprint}${cs.length?`<div class="list" style="margin-top:10px">${cs.map((k,i)=>{const a=compAcc(c,k.key),qs=L.qs.filter(q=>q.comp===k.key&&kindOk(q)),qn=qs.length,tk=qs.filter(q=>trickInfo(q).level>=2).length;const sec=k.sec&&(i===0||cs[i-1].sec!==k.sec)?`<p class="small mute" style="margin:10px 0 0">${esc(k.sec)}</p>`:'';
+   return `${sec}<button class="comp" data-act="openComp" data-c="${c}" data-k="${esc(k.key)}"><span class="t">${k.num?`Competency ${k.num}: `:''}${esc(k.title)}${S.reviewed[c+'|'+k.key]?' ✓':''}</span><span class="w">${k.w?k.w+'%':''}</span><span class="small mute" style="grid-column:1/-1">${k.skills.length} skills · ${qn} questions${tk?` · <span style="color:var(--coral)">${tk} tricky</span>`:''}${k.guide?' · study guide ready':''} · ${a==null?'not practiced yet':Math.round(a*100)+'% right'}</span><span class="bar"><i style="width:${Math.round((a||0)*100)}%"></i></span></button>`}).join('')}${un?`<button class="comp" data-act="openComp" data-c="${c}" data-k=""><span class="t">Other material (not matched to a competency)</span><span class="small mute" style="grid-column:1/-1">${un} items</span></button>`:''}</div>`
   :`<div class="card"><p>No competencies yet for this exam. They come from the official FTCE competencies and skills.</p><button class="big" data-act="nav" data-v="lib">Get the official materials</button></div>`}`}).join('')};
 let compCtx=null;
 RENDER.comp=()=>{const {code,key}=compCtx;const e=EX(code),c=findComp(code,key)||{key:'',title:'Other material',skills:[],w:0,num:0};const L=LIB[code];
  S.reviewed[code+'|'+key]=dkey();save();
  const chunks=L.chunks.filter(x=>x.comp===key&&kindOk(x)).sort((a,b)=>(a.kind==='official'?0:1)-(b.kind==='official'?0:1));
- const cards=L.cards.filter(x=>x.comp===key&&kindOk(x)&&!/^Competency /.test(x.f)).slice(0,20);const qn=L.qs.filter(q=>q.comp===key&&kindOk(q)).length;
- const worked=L.qs.filter(q=>q.comp===key&&kindOk(q)&&!q.gen).sort((a,b)=>(b.sample||0)-(a.sample||0)).slice(0,20).map(q=>({...q,ex:code}));const needExp=worked.filter(q=>!qExp(q)).length;
- const head=`${c.num?`Competency ${c.num}: `:''}${c.title}`;const ai=S.ai[`${code}|${key}|explain`],tr=S.ai[`${code}|${key}|tricky`];
+ const cards=L.cards.filter(x=>x.comp===key&&kindOk(x)&&!/^Competency /.test(x.f)).slice(0,20);
+ const qs=L.qs.filter(q=>q.comp===key&&kindOk(q)).map(q=>({...q,ex:code}));const qn=qs.length;
+ const real=qs.filter(q=>!q.gen).sort((a,b)=>(b.sample||0)-(a.sample||0));const needExp=real.filter(q=>!qExp(q)).length;
+ const sm=skillMatcher(c.skills);const bySkill=c.skills.map(()=>({q:0,p:0}));real.forEach(q=>{const i=sm(q.q+' '+q.ch.join(' '));if(i>=0)bySkill[i].q++});chunks.forEach(x=>{const i=sm(x.t);if(i>=0)bySkill[i].p++});
+ const types={};real.forEach(q=>qTypes(q).forEach(t=>{if(t.id!=='recall')types[t.id]=(types[t.id]||0)+1}));const typeList=Object.entries(types).sort((a,b)=>b[1]-a[1]).map(([id,n])=>({T:TYPES.find(t=>t.id===id),n}));
+ const tricky=real.map(q=>({q,t:trickInfo(q)})).filter(x=>x.t.level>=2).sort((a,b)=>b.t.level-a.t.level);const needTrick=real.filter(q=>!q.aiTrick).length;
+ const g=c.guide;const head=`${c.num?`Competency ${c.num}: `:''}${c.title}`;const est=estQs(e,c);
+ const ai=S.ai[`${code}|${key}|explain`],tr=S.ai[`${code}|${key}|tricky`];
  $('#v-comp').innerHTML=`<div class="row"><button class="ghost" data-act="nav" data-v="learn">Back</button><span class="small mute">${esc(e.n)}</span></div>
- <h2 style="margin-top:12px">${esc(head)}</h2><div class="row">${c.w?`<span class="badge b-coach">About ${c.w}% of the test</span>`:''}${c.src?kbadge(L.sources.find(s=>s.id===c.src)?.kind||'official'):''}${spkBtn(sayId(head+'. Skills: '+c.skills.join('. ')),'Listen')}</div>
- ${c.skills.length?`<div class="card" style="margin-top:12px"><b>Skills tested</b><ol style="margin:6px 0 0;padding-left:1.3em">${c.skills.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>`:''}
- <h3 style="margin-top:18px">Review</h3>${chunks.length?`<div class="col">${chunks.slice(0,40).map((x,i)=>`<div class="passage"><div class="head">${kbadge(x.kind)}${spkBtn(sayId(x.t))}</div>${esc(x.t)}</div>`).join('')}</div>`:'<p class="mute small">No review passages matched this competency yet. Add official guide pages or your own notes in the Library.</p>'}
- <h3 style="margin-top:18px">Sample questions, worked through</h3>${worked.length?`<p class="small mute">Read the question, think of your answer, then open it to see the answer and how to reach it.</p>${needExp?`<button data-act="aiExplainComp" style="margin-bottom:8px">${aiBadge} Explain all ${needExp} answers</button>`:''}<div class="col">${worked.map(workedHTML).join('')}</div>`:'<p class="mute small">No questions for this competency yet.</p>'}
+ <h2 style="margin-top:12px">${esc(head)}</h2><div class="row">${c.w?`<span class="badge b-coach">About ${c.w}% of the ${e.subs?'subtest':'test'}${est?` · ~${est} questions`:''}</span>`:''}${c.src?kbadge(L.sources.find(s=>s.id===c.src)?.kind||'official'):''}${spkBtn(sayId(head+'. '+(c.w?`About ${c.w} percent of the test. `:'')+'Skills tested: '+c.skills.join('. ')),'Listen')}</div>
+ <div class="row" style="margin-top:10px;gap:6px">${[['ct-tested','What is tested'],['ct-guide','Study guide'],['ct-tricky','Tricky questions'],['ct-review','Review'],['ct-worked','Worked examples'],['ct-check','Check yourself']].map(([id,l])=>`<a class="chip" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="#${id}" data-act="jump" data-to="${id}">${l}</a>`).join('')}</div>
+
+ <h3 id="ct-tested" style="margin-top:20px">What the exam tests</h3>
+ <div class="card">${c.skills.length?`<p class="small mute">The official FTCE skills for this competency. Each one can be the subject of a question.</p><ol style="margin:6px 0 0;padding-left:1.3em">${c.skills.map((s,i)=>`<li style="margin:6px 0">${esc(s)}${bySkill[i].q||bySkill[i].p?` <span class="small mute">· ${bySkill[i].q} sample questions${bySkill[i].p?`, ${bySkill[i].p} passages`:''}</span>`:''}</li>`).join('')}</ol>`:'<p class="small mute">The skills list comes from the official competencies and skills worksheet. Load it in the Library.</p>'}
+  ${typeList.length?`<p style="margin-top:10px"><b>How it is asked</b> <span class="small mute">(from the official sample questions)</span></p><div class="row">${typeList.map(x=>`<span class="badge" style="font-size:13px;padding:4px 10px">${esc(x.T.n)} · ${x.n}</span>`).join('')}</div>`:''}</div>
+
+ <h3 id="ct-guide" style="margin-top:20px">Study guide ${aiBadge}</h3>
+ ${g?guideHTML(c,g):`<div class="card"><p class="small">FTCE lists what is tested but does not publish lessons. An AI study guide explains each skill above: what it means, what you need to know, key terms, and the mistake test questions try to catch. It is marked AI and built from the official skills plus your loaded material.</p>${c.skills.length?`<button class="big" data-act="aiGuide">Build the study guide</button>`:'<p class="small mute">Load the official competencies first.</p>'}<p class="small mute" id="guideMsg"></p></div>`}
+
+ <h3 id="ct-tricky" style="margin-top:20px">Tricky questions</h3>
+ <p class="small mute">Questions marked ${trickBadge({level:2})} or ${trickBadge({level:3})}, what they do to trick you, and how to figure them out.${needTrick?' Built-in marking uses the question\'s wording and your own misses; AI can check each question\'s actual trap.':''}</p>
+ ${needTrick&&real.length?`<button data-act="aiTricks" style="margin-bottom:8px">${aiBadge} Find the trap in each question</button> <span class="small mute" id="trickMsg"></span>`:''}
+ ${tricky.length?`<div class="col">${tricky.slice(0,15).map(({q,t})=>`<div class="passage" style="border-left:5px solid ${t.level>=3?'var(--coral)':'#e8a23a'}"><div class="head">${trickBadge(t)}${spkBtn(sayId(qSpeech(q)))}</div>${q.dir?`<p class="small mute">Directions: ${esc(q.dir)}</p>`:''}<p style="white-space:pre-line;font-weight:700">${esc(q.q)}</p><ol type="A" style="padding-left:1.4em;margin:4px 0">${q.ch.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${trickHTML(q)}
+  <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Show the answer</summary><p style="color:var(--sea);font-weight:800;margin-top:6px">${LET[q.a]}. ${esc(q.ch[q.a])} ✓</p><div id="exp-${q.id}">${expHTML(q)}</div></details></div>`).join('')}</div>`:`<p class="mute small">${real.length?'None of these questions are marked tricky yet.':'No questions for this competency yet.'}</p>`}
+ ${tricky.length?`<button style="margin-top:8px" data-act="run" data-m="quiz" data-c="${code}" data-k="${esc(key)}" data-tricky="1">Practice the tricky ones</button>`:''}
+
+ <h3 id="ct-review" style="margin-top:20px">Review</h3>${chunks.length?`<div class="col">${chunks.slice(0,40).map(x=>`<div class="passage"><div class="head">${kbadge(x.kind)}${spkBtn(sayId(x.t))}</div>${esc(x.t)}</div>`).join('')}</div>`:'<p class="mute small">No review passages matched this competency yet. Add official guide pages or your own notes in the Library.</p>'}
  ${cards.length?`<h3 style="margin-top:18px">Key terms</h3><div class="col">${cards.map(x=>`<div class="passage"><div class="head"><b>${esc(x.f)}</b>${spkBtn(sayId(x.f+'. '+x.b))}</div>${esc(x.b)}</div>`).join('')}</div>`:''}
- <div class="card" style="margin-top:18px"><h3>Check yourself</h3><p class="small mute">${qn} questions for this competency.</p><div class="row"><button class="big" data-act="run" data-m="learn" data-c="${code}" data-k="${esc(key)}" ${qn?'':'disabled'}>Quiz me on this</button><button data-act="run" data-m="cards" data-c="${code}" data-k="${esc(key)}">Flashcards</button><button data-act="run" data-m="listen" data-c="${code}" data-k="${esc(key)}" ${chunks.length?'':'disabled'}>Listen &amp; learn</button></div></div>
- <div class="card" style="margin-top:12px"><h3>${aiBadge} Help from AI</h3><p class="small mute">AI answers are marked AI. They use only this competency, its skills and the official sample questions you loaded.</p>
+
+ <h3 id="ct-worked" style="margin-top:20px">Sample questions, worked through</h3>${real.length?`<p class="small mute">Read the question, think of your answer, then open it to see the answer and how to reach it.</p>${needExp?`<button data-act="aiExplainComp" style="margin-bottom:8px">${aiBadge} Explain all ${needExp} answers</button>`:''}<div class="col">${real.slice(0,20).map(workedHTML).join('')}</div>`:'<p class="mute small">No questions for this competency yet.</p>'}
+
+ <div class="card" id="ct-check" style="margin-top:20px"><h3>Check yourself</h3><p class="small mute">${qn} questions for this competency.</p><div class="row"><button class="big" data-act="run" data-m="learn" data-c="${code}" data-k="${esc(key)}" ${qn?'':'disabled'}>Quiz me on this</button><button data-act="run" data-m="cards" data-c="${code}" data-k="${esc(key)}">Flashcards</button><button data-act="run" data-m="listen" data-c="${code}" data-k="${esc(key)}" ${chunks.length?'':'disabled'}>Listen &amp; learn</button></div></div>
+ <div class="card" style="margin-top:12px"><h3>${aiBadge} More help from AI</h3><p class="small mute">AI answers are marked AI. They use only this competency, its skills and the official sample questions you loaded.</p>
   <div class="row"><button data-act="aiComp" data-mode="explain">Explain it simply</button><button data-act="aiComp" data-mode="tricky">Tricky question types &amp; best strategies</button></div>
   <div id="aiOut">${ai?aiExplainHTML(ai):''}${tr?aiTrickyHTML(tr):''}</div></div>`};
+function guideHTML(c,g){const say=[g.overview,...(g.skills||[]).map(s=>`${s.skill}. ${s.means} ${(s.know||[]).join('. ')}. Common mistake: ${s.mistake}`)].join(' ');
+ return `<div class="card" style="border:2px solid var(--plum)"><div class="row" style="justify-content:space-between">${aiBadge}${spkBtn(sayId(say),'Listen to the guide')}</div>${g.overview?`<p style="margin-top:8px">${esc(g.overview)}</p>`:''}
+ <div class="col" style="margin-top:8px">${(g.skills||[]).map((s,i)=>`<details class="passage" ${i===0?'open':''}><summary style="cursor:pointer;font-weight:800">${i+1}. ${esc(s.skill)}</summary><div style="margin-top:8px">
+  ${s.means?`<p><b>What it means:</b> ${esc(s.means)}</p>`:''}
+  ${(s.know||[]).length?`<p><b>What you need to know</b></p><ul style="margin:4px 0;padding-left:1.3em">${s.know.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}
+  ${(s.terms||[]).length?`<p><b>Key terms</b></p><ul style="margin:4px 0;padding-left:1.3em">${s.terms.map(t=>`<li><b>${esc(t.term)}</b>: ${esc(t.def)}</li>`).join('')}</ul>`:''}
+  ${s.mistake?`<p><b>Common mistake on the test:</b> ${esc(s.mistake)}</p>`:''}
+  ${spkBtn(sayId(`${s.skill}. ${s.means} ${(s.know||[]).join('. ')}. ${(s.terms||[]).map(t=>t.term+': '+t.def).join('. ')}. Common mistake: ${s.mistake}`))}</div></details>`).join('')}</div>
+ <p class="small mute" style="margin-top:8px">Written by AI on ${esc(g.at||'')}. Check anything that looks off against your official guide. <button class="ghost" data-act="aiGuide" style="min-height:32px;padding:2px 10px;font-size:13px">Rebuild</button></p></div>`}
 function expHTML(q){const e=qExp(q);return e?`<div class="passage" style="margin-top:8px;${e.ai?'border:2px solid var(--plum)':''}"><div class="head">${e.ai?aiBadge+' <b>Explanation</b>':'<b>Explanation</b>'}${spkBtn(sayId(e.t))}</div>${esc(e.t)}</div>`:`<button class="ghost" data-act="explainQ" data-q="${q.id}" data-c="${q.ex}" style="margin-top:8px">${aiBadge} Explain the answer</button>`}
 function workedHTML(q){const c=coachFigure(q,findComp(q.ex,q.comp));const full=(q.dir?q.dir+' ':'')+q.q;const long=full.length>150;
  return `<details class="passage"><summary style="cursor:pointer;font-weight:700">${kbadge(q.kind,q.sample?'sample':'')} ${esc(full.slice(0,150))}${long?'…':''}</summary>
@@ -721,7 +784,7 @@ RENDER.practice=()=>{const v=$('#v-practice');if(!S.focus.length){v.innerHTML='<
  <h3 style="margin-top:18px">How do you want to practice?</h3>
  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr))">${METHODS.filter(m=>m.id!=='essay'||ess).map(m=>`<button class="tile ${pickM===m.id?'sel':''} ${tw.m===m.id?'x2':''}" data-act="pickM" data-m="${m.id}">${svg(m.ic)}<b>${m.n}</b><small>${m.d}${tw.m===m.id?' · 2x points today':''}</small></button>`).join('')}
   <button class="tile" data-act="spin">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 4"/>')}<b>Surprise me</b><small>Spin the wheel</small></button></div>
- <div class="card col" style="margin-top:12px"><label class="small" for="pComp"><b>Questions from</b></label><select id="pComp"><option value="">All competencies</option><option value="weak" ${pickComp==='weak'?'selected':''}>My weakest first</option>${comps.map(({c,k})=>`<option value="${c}|${esc(k.key)}" ${pickComp===c+'|'+k.key?'selected':''}>${S.focus.length>1?c+' · ':''}${k.num?'Competency '+k.num+': ':''}${esc(k.title.slice(0,70))}</option>`).join('')}</select>
+ <div class="card col" style="margin-top:12px"><label class="small" for="pComp"><b>Questions from</b></label><select id="pComp"><option value="">All competencies</option><option value="weak" ${pickComp==='weak'?'selected':''}>My weakest first</option><option value="tricky" ${pickComp==='tricky'?'selected':''}>Tricky questions only</option>${comps.map(({c,k})=>`<option value="${c}|${esc(k.key)}" ${pickComp===c+'|'+k.key?'selected':''}>${S.focus.length>1?c+' · ':''}${k.num?'Competency '+k.num+': ':''}${esc(k.title.slice(0,70))}</option>`).join('')}</select>
   <div><b class="small">How many</b><div class="row" style="margin-top:6px">${[5,10,20,30].map(n=>`<button class="chip ${S.set.count===n?'on':''}" data-act="setCount" data-n="${n}">${n}</button>`).join('')}</div></div>
   ${tog('useMine','Include my own material','Questions and passages built from files you added.')}${tog('useAI','Include AI-generated practice','Marked AI on every question. Generate it in the Library.')}
   <button class="big" data-act="startPick" ${pickM?'':'disabled'}>${pickM?'Start '+M(pickM).n:'Pick a way to practice'}</button></div>
@@ -812,7 +875,7 @@ function endRun(quiet){if(!R||R.ended)return;stopSpeak();closeSheet();const d=da
 
 /* picking questions */
 function compFilter(o){return o.comp!=null&&o.comp!==undefined?{comp:o.comp,code:o.code}:{}}
-function pickQs(n,o={}){let p=pool('qs',compFilter(o));if(o.weak){const sc=q=>{const b=S.cst[q.ex+'|'+q.comp];return (acc(b)??.5)+(S.att[q.id]?.n||0)*.05};p=p.sort((a,b)=>sc(a)-sc(b)).slice(0,Math.max(n*3,15))}
+function pickQs(n,o={}){let p=pool('qs',compFilter(o));if(o.tricky){const t=p.filter(q=>!q.gen&&trickInfo(q).level>=2);if(t.length)p=t}if(o.weak){const sc=q=>{const b=S.cst[q.ex+'|'+q.comp];return (acc(b)??.5)+(S.att[q.id]?.n||0)*.05};p=p.sort((a,b)=>sc(a)-sc(b)).slice(0,Math.max(n*3,15))}
  const fresh=p.filter(q=>!R.seen.has(q.id));const out=shuffle(fresh.length>=n?fresh:p).sort((a,b)=>(a.gen?1:0)-(b.gen?1:0)).slice(0,n);out.forEach(q=>R.seen.add(q.id));return out}
 function tally(q,ok){R.answered++;S.stats.answered++;const a=S.att[q.id]||(S.att[q.id]={n:0,c:0});a.n++;a.last=dkey();
  const ck=q.ex+'|'+(q.comp||'');const b=S.cst[ck]||(S.cst[ck]={a:0,c:0});b.a++;
@@ -821,9 +884,9 @@ function tally(q,ok){R.answered++;S.stats.answered++;const a=S.att[q.id]||(S.att
 
 /* ---- the question screen ---- */
 function drawQ(q,o={}){R.q=q;R.qo=o;R.qAns=false;R.qStart=Date.now();R.torn=null;
- const strat=!o.noStrat&&(S.set.strat||o.keywords);const comp=findComp(q.ex,q.comp);const ts=qTypes(q);
+ const strat=!o.noStrat&&(S.set.strat||o.keywords);const comp=findComp(q.ex,q.comp);const ts=qTypes(q);const tk=strat&&!o.sim?trickBadge(trickInfo(q)):'';
  const stem=esc(q.q);const say=sayId(qSpeech(q));
- stage().innerHTML=`<div class="qhead">${kbadge(q.kind,q.sample?'sample question':q.gen?(q.kind==='official'?'built from the guide':'built from your file'):'')}${comp?`<span class="badge">${comp.num?'Comp. '+comp.num+': ':''}${esc(comp.title.slice(0,48))}${comp.title.length>48?'…':''}</span>`:''}${S.focus.length>1?`<span class="badge">${q.ex}</span>`:''}${spkBtn(say)}</div>${o.head||''}
+ stage().innerHTML=`<div class="qhead">${kbadge(q.kind,q.sample?'sample question':q.gen?(q.kind==='official'?'built from the guide':'built from your file'):'')}${comp?`<span class="badge">${comp.num?'Comp. '+comp.num+': ':''}${esc(comp.title.slice(0,48))}${comp.title.length>48?'…':''}</span>`:''}${S.focus.length>1?`<span class="badge">${q.ex}</span>`:''}${tk}${spkBtn(say)}</div>${o.head||''}
  ${q.dir?`<p class="small mute" style="margin:6px 0 0">Directions: ${esc(q.dir)}</p>`:''}<p class="stem">${strat?hl(stem):stem}</p>${(q.img||[]).map(u=>/^https:|^data:image/.test(u)?`<img src="${esc(u)}" alt="Image from the official question" onerror="this.remove()">`:'').join('')}
  ${strat&&!o.sim?`<div class="stratbox"><div class="small"><b>Question type:</b> ${ts.map(t=>esc(t.n)).join(', ')} · <b>Try:</b> ${[...new Set(ts.flatMap(t=>t.s))].slice(0,3).map(s=>`<button class="chip" style="min-height:32px;padding:2px 10px;font-size:13px" data-act="stratInfo" data-s="${s}">${STRATS[s].n}</button>`).join(' ')}</div>
   <div class="coachrow"><button data-act="coach" data-k="figure">How would I figure this out?</button><button data-act="coach" data-k="blank">I'm blanking</button><button data-act="coach" data-k="torn">Torn between two</button></div></div>`:''}
@@ -838,7 +901,7 @@ function answerQ(i){if(!R||!R.q)return;if(R.torn){tornPick(i);return}if(R.qAns)r
  save();if(o.onDone)return o.onDone(ok);
  const ts=qTypes(q);const exp=`<div id="exp-${q.id}">${expHTML(q)}</div>`;
  $('#fb').innerHTML=`<div class="card" style="border:2px solid ${ok?'var(--sea)':'var(--coral)'}"><p><b class="${ok?'ok':'no'}">${ok?'Correct!':'Not quite.'}</b> ${q.kind==='official'&&q.sample?`The official answer is <b>${LET[q.a]}</b>.`:`The answer is <b>${LET[q.a]}. ${esc(q.ch[q.a])}</b>`}</p>${exp}
-  ${S.set.strat?`<p class="small"><b>Strategy that fits:</b> ${STRATS[ts[0].s[0]].n}. ${esc(STRATS[ts[0].s[0]].tip)}</p>`:''}
+  ${S.set.strat?`<p class="small"><b>Strategy that fits:</b> ${STRATS[ts[0].s[0]].n}. ${esc(STRATS[ts[0].s[0]].tip)}</p>`:''}${S.set.strat||!ok?trickHTML(q):''}
   <div class="row">${spkBtn(sayId((ok?'Correct. ':'Not quite. ')+'The answer is '+LET[q.a]+'. '+q.ch[q.a]+'. '+(qExp(q)?.t||'')))}<button class="ghost" data-act="coach" data-k="why">${ok?'Walk me through it':'Why? Coach me'}</button></div></div>
   <div class="row" style="margin-top:10px"><button class="big" data-act="nextQ">Next</button></div>`;$('#fb .big').focus()}
 
@@ -990,9 +1053,10 @@ ACT.pasteAdd=async b=>{const c=b.dataset.c,t=$('#pText').value.trim();if(t.lengt
 ACT.srcDel=async b=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete';return}const c=b.dataset.c,L=LIB[c];const gone=new Set(L.qs.filter(q=>q.src===b.dataset.s).map(q=>q.id));removeSource(c,b.dataset.s);S.errors=S.errors.filter(id=>!gone.has(id));save();RENDER.lib()};
 ACT.srcKind=async b=>{const c=b.dataset.c,L=LIB[c],s=L.sources.find(x=>x.id===b.dataset.s);if(!s)return;s.kind=s.kind==='official'?'mine':'official';['qs','cards','blanks','chunks'].forEach(k=>L[k].forEach(x=>{if(x.src===s.id)x.kind=s.kind}));await saveLib(c);RENDER.lib()};
 ACT.openComp=b=>{compCtx={code:b.dataset.c,key:b.dataset.k||''};show('comp')};
-ACT.run=b=>{const o={};if(b.dataset.c!==undefined){o.code=b.dataset.c;o.comp=b.dataset.k||''}startRun(b.dataset.m,o)};
+ACT.run=b=>{const o={};if(b.dataset.c!==undefined){o.code=b.dataset.c;o.comp=b.dataset.k||''}if(b.dataset.tricky)o.tricky=1;startRun(b.dataset.m,o)};
+ACT.jump=b=>{const t=document.getElementById(b.dataset.to);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})};
 ACT.pickM=b=>{pickM=b.dataset.m;const sel=$('#pComp');if(sel)pickComp=sel.value;RENDER.practice();const st=$('[data-act="startPick"]');if(st)st.scrollIntoView({block:'center',behavior:'smooth'})};
-ACT.startPick=()=>{const v=($('#pComp')||{}).value||'';const o={n:S.set.count};if(v==='weak')o.weak=1;else if(v){const i=v.indexOf('|');o.code=v.slice(0,i);o.comp=v.slice(i+1)}startRun(pickM,o)};
+ACT.startPick=()=>{const v=($('#pComp')||{}).value||'';const o={n:S.set.count};if(v==='weak')o.weak=1;else if(v==='tricky')o.tricky=1;else if(v){const i=v.indexOf('|');o.code=v.slice(0,i);o.comp=v.slice(i+1)}startRun(pickM,o)};
 ACT.simLen=b=>{simLen=b.dataset.k;RENDER[cur]()};ACT.startSim=()=>startRun('sim',{len:simLen});
 ACT.simGo=()=>{simShow()};ACT.simFlag=()=>{const s=R.sim;s.flag[s.i]=!s.flag[s.i];simShow()};
 ACT.simNav=b=>{const s=R.sim;const d=+b.dataset.d;if(d>0&&s.i===s.qs.length-1){const un=s.ans.filter(a=>a<0).length,fl=s.flag.filter(Boolean).length;if((un||fl)&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=`${un} unanswered, ${fl} flagged. Tap again to finish`;return}simFinish();return}s.i=Math.max(0,Math.min(s.qs.length-1,s.i+d));simShow()};
@@ -1039,6 +1103,36 @@ ACT.explainQ=async b=>{const code=b.dataset.c||(R&&R.q&&R.q.ex)||S.focus[0],id=b
  try{await explainQs(code,[id]);refreshExp(code,id)}catch(err){b.disabled=false;b.textContent='Try again';toast(err.message)}};
 ACT.aiExplainComp=async b=>{const {code,key}=compCtx;const L=LIB[code];const ids=L.qs.filter(q=>q.comp===key&&!q.gen&&!qExp(q)).map(q=>q.id).slice(0,20);b.disabled=true;b.textContent='Thinking…';
  try{for(let i=0;i<ids.length;i+=8)await explainQs(code,ids.slice(i,i+8));RENDER.comp()}catch(err){b.disabled=false;b.textContent='Try again';toast(err.message)}};
+/* AI study guide for a competency: explains each official skill (marked AI, saved with the competency) */
+async function aiGuide(code,key,onStep){const e=EX(code),c=findComp(code,key),L=LIB[code];
+ const ctx=L.chunks.filter(x=>x.comp===key).sort((a,b)=>(a.kind==='official'?0:1)-(b.kind==='official'?0:1)).map(x=>x.t).join('\n').slice(0,2500);
+ const samples=sampleText(code,key,5);const out={at:dkey(),overview:'',skills:[]};
+ for(let i=0;i<c.skills.length;i+=6){const part=c.skills.slice(i,i+6);onStep&&onStep(`Writing skills ${i+1}–${i+part.length} of ${c.skills.length}…`);
+  const p=`You write an accurate, concise study guide for the Florida Teacher Certification Examination: ${e.n} (test ${e.c}).
+Competency: ${c.title}${c.w?` (about ${c.w}% of the test)`:''}
+Official skills tested (explain each one, in this order):
+${part.map((s,j)=>`${i+j+1}. ${s}`).join('\n')}
+${samples?`Official sample questions for this competency (show the style and level; do not copy them):\n${samples}`:''}
+${ctx?`Study material the student loaded (use it where it fits):\n${ctx}`:''}
+For each skill: what it means in plain language (1-2 sentences); what a test-taker needs to know (3 to 5 short facts or ideas); 2 to 4 key terms with short definitions; and the common mistake test questions try to catch.${i===0?' Also write a 2-3 sentence overview of the whole competency.':''}
+Be accurate and specific to Florida teacher certification. Do not invent statistics or rules you are unsure of.
+Return only JSON: {"overview":"...","skills":[{"n":1,"means":"...","know":["..."],"terms":[{"term":"...","def":"..."}],"mistake":"..."}]}`;
+  const j=await aiJSON(p);if(i===0)out.overview=String(j.overview||'');
+  part.forEach((s,k)=>{const x=(j.skills||[]).find(y=>+y.n===i+k+1)||(j.skills||[])[k]||{};out.skills.push({skill:s,means:String(x.means||''),know:(x.know||[]).map(String).slice(0,6),terms:(x.terms||[]).filter(t=>t&&t.term).map(t=>({term:String(t.term),def:String(t.def||'')})).slice(0,5),mistake:String(x.mistake||'')})})}
+ c.guide=out;await saveLib(code)}
+ACT.aiGuide=async b=>{const {code,key}=compCtx;b.disabled=true;b.textContent='Writing…';const m=$('#guideMsg');
+ try{await aiGuide(code,key,t=>{if(m)m.textContent=t});RENDER.comp();setTimeout(()=>ACT.jump({dataset:{to:'ct-guide'}}),50)}catch(err){b.disabled=false;b.textContent='Try again';if(m)m.textContent=err.message;else toast(err.message)}};
+/* AI checks each question's actual trap (marked AI, saved with the question) */
+async function aiTricks(code,ids){const L=LIB[code],e=EX(code);const qs=ids.map(id=>L.qs.find(q=>q.id===id)).filter(Boolean);
+ for(let i=0;i<qs.length;i+=8){const part=qs.slice(i,i+8);
+  const p=`These are official sample questions from the Florida Teacher Certification Examination ${e.n} (test ${e.c}). The correct answers are given; do not change them.
+For each question: rate how tricky it is (1 = straightforward, 2 = tricky, 3 = very tricky), describe the trap (what makes a wrong answer tempting) in one or two sentences, name the most tempting wrong choice by letter, and give 2 to 4 short steps a test-taker can use to get it right.
+${part.map((q,k)=>`Question ${k+1}\n${q.dir?'Directions: '+q.dir+'\n':''}${q.q}\n${q.ch.map((x,j)=>`${LET[j]}. ${x}`).join('\n')}\nCorrect answer: ${LET[q.a]}`).join('\n\n')}
+Return only JSON: {"items":[{"n":1,"level":2,"trap":"...","tempting":"B","how":["...","..."]}]}`;
+  const j=await aiJSON(p);(j.items||[]).forEach(x=>{const q=part[(+x.n||0)-1];if(q&&x.trap)q.aiTrick={level:+x.level||1,trap:String(x.trap),tempting:String(x.tempting||''),how:(x.how||[]).map(String).slice(0,5)}})}
+ await saveLib(code)}
+ACT.aiTricks=async b=>{const {code,key}=compCtx;const ids=LIB[code].qs.filter(q=>q.comp===key&&!q.gen&&!q.aiTrick).map(q=>q.id).slice(0,40);b.disabled=true;b.textContent='Checking…';
+ try{await aiTricks(code,ids);RENDER.comp();setTimeout(()=>ACT.jump({dataset:{to:'ct-tricky'}}),50)}catch(err){b.disabled=false;b.textContent='Try again';toast(err.message)}};
 ACT.aiComp=async b=>{const {code,key}=compCtx;const comp=findComp(code,key);if(!comp){toast('Pick a competency with official skills first.');return}const out=$('#aiOut');const mode=b.dataset.mode;b.disabled=true;const old=b.textContent;b.textContent='Thinking…';
  try{if(mode==='explain'){const t=await aiText(`Explain this competency from the official FTCE ${EX(code).n} (test ${code}) competencies and skills to a test-taker in plain language. Use only what is given; do not add facts about the exam. 120 to 200 words, plain text, no markdown.\nCompetency: ${comp.title}\nSkills: ${comp.skills.join('; ')}`);S.ai[`${code}|${key}|explain`]={at:dkey(),text:t}}
   else S.ai[`${code}|${key}|tricky`]=await aiTricky(code,comp);save();RENDER.comp()}
