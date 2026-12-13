@@ -1,0 +1,22 @@
+name: Find FTCE download links
+# Run by hand (Actions → Find FTCE download links → Run workflow). Finds each test's official FTCE page addresses
+# (addresses only, never the pages) and attaches them as ftce-links.json to the run, to review and commit to web/.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  links:
+    if: contains(github.repository, 'ftcestudy')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Find the official pages for every test
+        run: node tools/ftce-links.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ftce-links
+          path: web/ftce-links.json
