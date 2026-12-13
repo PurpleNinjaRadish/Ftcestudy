@@ -1,10 +1,12 @@
 name: Publish web app (GitHub Pages)
-# Publishes the web/ folder as the FTCE Study web app, for iPhone and any browser.
+# Publishes https://purpleninjaradish.github.io/Ftcestudy/ :
+#   /          site/index.html, a page with a link to every version of the app
+#   /app/      the web app (web/), with Help built from docs/wiki
 # Runs only in the FTCE Study repo (the sync copies this file to StudyLock, where it is skipped).
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['web/**', 'site/**', 'docs/wiki/**', 'tools/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,23 +17,26 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
-    if: contains(github.repository, 'Ftcestudy') || contains(github.repository, 'ftcestudy')
+    if: contains(github.repository, 'ftcestudy')
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Turn on GitHub Pages if needed
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-          token: ${{ secrets.SYNC_TOKEN || github.token }}
-        continue-on-error: true
-      - name: Stamp the build (shown in problem reports)
-        run: sed -i "s/__BUILD__/${GITHUB_SHA::7}/" web/index.html
+      - name: Build the help pages from docs/wiki
+        run: python3 tools/build-help.py
+      - name: Put the site together
+        run: |
+          mkdir -p _site/app
+          cp -r site/. _site/
+          cp -r web/. _site/app/
+          touch _site/.nojekyll
+          # stamp the build (shown in problem reports)
+          sed -i "s/__BUILD__/${GITHUB_SHA::7}/" _site/app/index.html
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: _site
       - id: deploy
         uses: actions/deploy-pages@v4

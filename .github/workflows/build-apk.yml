@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ["android/**", "web/**", ".github/workflows/build-apk.yml"]
+    paths: ["android/**", "web/**", "docs/wiki/**", "tools/**", "extension/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch: {}
 jobs:
   build:
@@ -32,6 +32,8 @@ jobs:
           else
             echo "::warning::No SIGNING_KEYSTORE_B64 secret: this APK uses a throwaway key, so uninstall the old app before installing it."
           fi
+      - name: Build the help pages from docs/wiki
+        run: python3 tools/build-help.py
       - name: Build ${{ env.APP }}
         env:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
@@ -52,3 +54,11 @@ jobs:
             gh release create latest -R "$GITHUB_REPOSITORY" --target main --title "$APP (latest build)" \
               --notes "Built automatically from main. On your Android phone, download $APP.apk and open it to install."
           gh release upload latest "$APP.apk" --clobber -R "$GITHUB_REPOSITORY"
+      - name: Publish the Chrome extension as a download (FTCE Study repo)
+        if: contains(github.repository, 'ftcestudy')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -rf "$RUNNER_TEMP/ext" && mkdir -p "$RUNNER_TEMP/ext" && cp -r extension "$RUNNER_TEMP/ext/Doom-Scroll-Study"
+          (cd "$RUNNER_TEMP/ext" && zip -qr Doom-Scroll-Study-Chrome.zip Doom-Scroll-Study)
+          gh release upload latest "$RUNNER_TEMP/ext/Doom-Scroll-Study-Chrome.zip" --clobber -R "$GITHUB_REPOSITORY"

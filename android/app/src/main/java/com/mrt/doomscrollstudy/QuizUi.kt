@@ -89,7 +89,7 @@ class QuizUi(
         val q = store.pick()
         if (q == null) {
             add(Ui.text(c, "No questions loaded", 22f, true), 0)
-            add(Ui.text(c, "Import a deck in Doom Scroll Study.", color = Ui.MUTE))
+            add(Ui.text(c, "Import a deck in ${Report.APP_NAME} settings.", color = Ui.MUTE))
             add(Ui.button(c, "Close") { onClose() }, 14)
             return
         }

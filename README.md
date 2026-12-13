@@ -19,7 +19,9 @@ The app ships with no FTCE content of its own. Official material is downloaded o
 | `ios/` | iPhone app (scheme **FTCEStudy**) |
 | `extension/` | Chrome extension for Doomscroll mode on a computer |
 
-**Use it on iPhone or any browser:** open **[purpleninjaradish.github.io/Ftcestudy](https://purpleninjaradish.github.io/Ftcestudy/)**. In Safari, tap Share → **Add to Home Screen** to use it like an app (works offline, progress stays on the phone). To load the official FTCE material, the app shows how to add the one-tap **FTCE helper** bookmark. AI help in the web app uses the student's own AI key (Me → AI for this web app). Every push to `main` that changes `web/` republishes it.
+**Get it:** **[purpleninjaradish.github.io/Ftcestudy](https://purpleninjaradish.github.io/Ftcestudy/)** links to every version: the web app (any browser; on iPhone, Safari → Share → **Add to Home Screen**), the Android app, StudyLock for parents, and the Chrome extension.
+
+**How to use it:** the **?** button in the app, the [help pages](https://purpleninjaradish.github.io/Ftcestudy/app/help.html), or the [wiki](https://github.com/PurpleNinjaRadish/Ftcestudy/wiki). All three come from [`docs/wiki`](docs/wiki); edit them there.
 
 **Beta testers: report problems from inside the app.** Tap **⚑ Report** on any question, **Answer looks wrong?** after answering, **Read wrong? Report** in the Library, or **Me → Report a problem**. Reports become [issues here](https://github.com/PurpleNinjaRadish/Ftcestudy/issues?q=label%3Abeta), with the app version, device and the question attached (nothing personal). To let testers send without a GitHub account, set up the [report relay](tools/report-relay/README.md).
 

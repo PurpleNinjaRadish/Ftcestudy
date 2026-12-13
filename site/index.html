@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FTCE Study: get the app</title>
+<meta name="description" content="FTCE Study helps you prepare for the Florida Teacher Certification Examinations a few minutes a day. Web app, iPhone, Android, StudyLock for parents and a Chrome extension.">
+<meta name="theme-color" content="#0d3b45"><link rel="icon" href="app/icon-192.png"><link rel="apple-touch-icon" href="app/apple-touch-icon.png">
+<script>
+/* Old links and bookmarks: send app links (#quick, #import, #help, #report) and the installed Home Screen app to the app. */
+(function(){function go(){var h=location.hash,sa=false;try{sa=matchMedia('(display-mode: standalone)').matches||navigator.standalone}catch(e){}
+ if(/^#(quick|import|help|report)/.test(h)||sa)location.replace('app/'+h)}go();addEventListener('hashchange',go)})();
+</script>
+<style>
+:root{--bg:#0d3b45;--p1:#134e5a;--p2:#1b6371;--deep:#0f4652;--ink:#f4fbf9;--mute:#a7d3cd;--sea:#7ad3c4;--sun:#ffd166;--coral:#ff6b4a}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+a{color:var(--sea)}
+.wrap{max-width:980px;margin:0 auto;padding:22px 16px 48px}
+.top{display:flex;align-items:center;gap:14px}.top img{width:64px;height:64px;border-radius:16px}
+h1{font-size:34px;line-height:1.1;margin:0}h1 b{color:var(--sun)}.beta{display:inline-block;font-size:13px;font-weight:800;background:var(--sun);color:#1b2b2e;border-radius:999px;padding:2px 10px;vertical-align:middle;margin-left:6px}
+.lede{font-size:19px;color:var(--mute);margin:14px 0 6px}
+.cont{display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--p2);border-radius:18px;padding:14px 16px;margin:16px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:20px}
+.card{background:var(--p1);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:8px;border:2px solid transparent}
+.card.rec{border-color:var(--sun)}.rec .tag{display:inline-block}
+.tag{display:none;align-self:flex-start;font-size:12px;font-weight:800;background:var(--sun);color:#1b2b2e;border-radius:999px;padding:2px 10px}
+.card h2{margin:0;font-size:21px}.card p{margin:0;color:var(--mute);font-size:15px}.card ol{margin:2px 0 0;padding-left:1.2em;font-size:15px;color:var(--mute)}.card li{margin:2px 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:10px 18px;border-radius:16px;background:var(--coral);color:#fff;font-weight:800;text-decoration:none;font-size:17px;margin-top:auto;text-align:center}
+.btn.alt{background:var(--p2);color:var(--ink)}
+.links{display:flex;gap:10px;flex-wrap:wrap}.links a{font-size:15px;font-weight:700}
+footer{margin-top:30px;color:var(--mute);font-size:14px;border-top:1px solid var(--p1);padding-top:14px}
+</style></head><body><div class="wrap">
+<div class="top"><img src="app/icon-192.png" alt=""><div><h1>FTCE <b>Study</b><span class="beta">Beta</span></h1></div></div>
+<p class="lede">Study for the Florida Teacher Certification Examinations a few minutes a day: lessons for every competency, official sample questions, games, test-taking strategies and a coach for when you're stuck.</p>
+<div class="cont" id="cont"><span><b>Welcome back.</b> Your progress is saved on this device.</span><a class="btn" href="app/">Continue studying</a></div>
+
+<div class="grid">
+ <section class="card" id="c-web"><span class="tag">Best for this device</span><h2>Web app</h2>
+  <p>Works in any browser on a computer, Chromebook or tablet. Nothing to install.</p>
+  <a class="btn" href="app/">Open FTCE Study</a></section>
+
+ <section class="card" id="c-ios"><span class="tag">Best for this device</span><h2>iPhone and iPad</h2>
+  <p>The web app, added to your Home Screen so it opens like an app and works offline.</p>
+  <ol><li>Tap the button below in <b>Safari</b>.</li><li>Tap <b>Share</b> → <b>Add to Home Screen</b>.</li></ol>
+  <a class="btn" href="app/">Open in Safari</a></section>
+
+ <section class="card" id="c-android"><span class="tag">Best for this device</span><h2>Android app</h2>
+  <p>Downloads the official FTCE material in one tap, adds Doomscroll mode (practice breaks in social apps) and reads aloud.</p>
+  <a class="btn" href="https://github.com/PurpleNinjaRadish/Ftcestudy/releases/latest/download/FTCE-Study.apk">Download FTCE Study for Android</a></section>
+
+ <section class="card" id="c-lock"><h2>StudyLock for parents</h2>
+  <p>Android app for kids: social apps stay locked until screen time is earned by answering practice questions on what's assigned.</p>
+  <a class="btn alt" href="https://github.com/PurpleNinjaRadish/Doomscroll/releases/latest/download/StudyLock.apk">Download StudyLock for Android</a></section>
+
+ <section class="card" id="c-ext"><span class="tag">Best for this device</span><h2>Chrome extension</h2>
+  <p>Doom Scroll Study for computers: practice questions between Instagram, X, YouTube Shorts and TikTok in Chrome.</p>
+  <ol><li>Download and unzip.</li><li>Open <code>chrome://extensions</code>, turn on <b>Developer mode</b>, click <b>Load unpacked</b> and pick the folder.</li></ol>
+  <a class="btn alt" href="https://github.com/PurpleNinjaRadish/Ftcestudy/releases/latest/download/Doom-Scroll-Study-Chrome.zip">Download the Chrome extension</a></section>
+
+ <section class="card" id="c-help"><h2>Help and how to use</h2>
+  <p>Step by step: getting started, loading the official material, every way to study, Doomscroll mode and StudyLock.</p>
+  <a class="btn alt" href="app/help.html">Open the help pages</a>
+  <div class="links"><a href="https://github.com/PurpleNinjaRadish/Ftcestudy/wiki" target="_blank" rel="noopener">Wiki on GitHub</a></div></section>
+
+ <section class="card" id="c-report"><h2>Report a problem</h2>
+  <p>Something wrong or an idea? Beta reports go straight to the app's issue list.</p>
+  <a class="btn alt" href="app/#report">Report a problem</a>
+  <div class="links"><a href="https://github.com/PurpleNinjaRadish/Ftcestudy/issues?q=label%3Abeta" target="_blank" rel="noopener">See reported issues</a></div></section>
+</div>
+
+<footer>FTCE Study is an independent study app. It is not made by or affiliated with the Florida Department of Education or the FTCE testing program. It studies from the official FTCE preparation pages that you load onto your own device.
+ · <a href="https://github.com/PurpleNinjaRadish/Ftcestudy" target="_blank" rel="noopener">Source code</a></footer>
+</div>
+<script>
+(function(){var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),android=/Android/.test(ua);
+ var rec=ios?'c-ios':android?'c-android':'c-web';var el=document.getElementById(rec);el.classList.add('rec');el.parentNode.insertBefore(el,el.parentNode.firstChild);
+ if(!ios&&!android&&/Chrome\//.test(ua)&&!/Edg\//.test(ua)){var x=document.getElementById('c-ext');x.classList.add('rec');el.parentNode.insertBefore(x,el.nextSibling)}
+ if(ios)document.getElementById('c-web').hidden=true;
+ try{if(localStorage.getItem('ftceStudy.v2'))document.getElementById('cont').style.display='flex'}catch(e){}
+ /* the app used to live at this address: retire its old offline copy for this address only (the app keeps its own under app/; other sites on this domain are left alone) */
+ if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(function(rs){var here=new URL('./',location.href).href;rs.forEach(function(r){if(r.scope===here)r.unregister()})}).catch(function(){});
+})();
+</script>
+</body></html>

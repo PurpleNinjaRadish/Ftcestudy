@@ -16,7 +16,7 @@ targets:
     type: application
     scheme: {}
     platform: iOS
-    sources: [App, Shared, Resources, {path: ../web/index.html, buildPhase: resources}]
+    sources: [App, Shared, Resources, {path: ../web/index.html, buildPhase: resources}, {path: ../web/help.html, buildPhase: resources}]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mrt.ftcestudy
@@ -102,7 +102,7 @@ targets:
     type: application
     scheme: {}
     platform: iOS
-    sources: [App, Shared, Resources]
+    sources: [App, Shared, Resources, {path: ../web/help.html, buildPhase: resources}]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mrt.studylock

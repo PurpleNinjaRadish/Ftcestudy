@@ -3,7 +3,7 @@ name: Build iOS (simulator compile check)
 on:
   push:
     branches: [main]
-    paths: ["ios/**", "web/**", ".github/workflows/build-ios.yml"]
+    paths: ["ios/**", "web/**", "docs/wiki/**", "tools/**", ".github/workflows/build-ios.yml"]
   workflow_dispatch: {}
 jobs:
   build:
@@ -12,6 +12,8 @@ jobs:
       SCHEME: ${{ contains(github.repository, 'ftcestudy') && 'FTCEStudy' || 'StudyLock' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Build the help pages from docs/wiki
+        run: python3 tools/build-help.py
       - name: Generate Xcode project
         working-directory: ios
         run: brew install xcodegen && xcodegen

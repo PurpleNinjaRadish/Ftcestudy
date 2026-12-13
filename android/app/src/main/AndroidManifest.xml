@@ -8,6 +8,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar">
         <!-- Which screen opens first is set per app in src/ftce and src/family. -->
         <activity android:name=".MainActivity" android:exported="true" />
+        <activity android:name=".HelpActivity" android:exported="false" android:configChanges="orientation|screenSize" />
         <activity android:name=".ReportActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".StudyTimeActivity" android:exported="false" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden" />
         <service

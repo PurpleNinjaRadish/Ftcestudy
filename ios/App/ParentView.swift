@@ -37,6 +37,7 @@ struct ParentView: View {
     @State private var aiKey = ""
     @State private var aiModel = Prefs.aiModel
     @State private var showReport = false
+    @State private var showHelp = false
 
     var body: some View {
         NavigationView {
@@ -122,6 +123,9 @@ struct ParentView: View {
                     }
                 }
                 if !note.isEmpty { Section { Text(note).foregroundColor(.dsSun) } }
+                Section {
+                    Button(Flavor.family ? "How to use StudyLock" : "How Doomscroll mode works") { showHelp = true }
+                }
                 if unlocked || !Flavor.family {
                     Section(header: Text("Beta"), footer: Text("Something not working, a wrong answer, or an idea? Reports go to the app's issue list on GitHub.")) {
                         Button("Report a problem") { showReport = true }
@@ -129,6 +133,7 @@ struct ParentView: View {
                 }
             }
             .sheet(isPresented: $showReport) { ReportView() }
+            .sheet(isPresented: $showHelp) { HelpView(page: Flavor.family ? "StudyLock-for-Parents" : "Doomscroll-Mode") }
             .navigationTitle(Flavor.family ? "Parent settings" : "Settings")
             .onChange(of: photoItem) { item in
                 guard let item else { return }

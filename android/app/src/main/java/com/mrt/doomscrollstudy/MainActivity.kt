@@ -64,6 +64,9 @@ class MainActivity : Activity() {
         col.addView(Ui.text(this, if (family) "StudyLock" else "Doomscroll mode", 28f, true))
         col.addView(Ui.text(this, if (family) "Social apps stay locked until screen time is earned by practicing what's assigned."
             else "Practice breaks inside your feeds, using the questions from the FTCE exam you're studying. The AI key below also powers AI help in FTCE Study.", 15f, color = Ui.MUTE))
+        col.addView(Ui.button(this, if (family) "How to use StudyLock" else "How Doomscroll mode works") {
+            startActivity(Intent(this, HelpActivity::class.java).putExtra("page", if (family) "StudyLock-for-Parents" else "Doomscroll-Mode"))
+        }, Ui.lp(this, 10))
         if (!family) {
             col.addView(Ui.button(this, "Back to FTCE Study", true) { startActivity(Intent(this, StudyTimeActivity::class.java)) }, Ui.lp(this, 12))
             val dc = Ui.card(this)
@@ -127,8 +130,8 @@ class MainActivity : Activity() {
         if (serviceOn()) {
             c.addView(Ui.text(this, "Blocker is on.", 15f, true, Ui.SEA))
         } else {
-            c.addView(Ui.text(this, "Blocker is off. Turn on Doom Scroll Study under Accessibility.", 15f, true, Ui.CORAL))
-            c.addView(Ui.text(this, "If Android says the setting is restricted: open App info for Doom Scroll Study, tap the ⋮ menu, choose \"Allow restricted settings\", then try again.", 13f, color = Ui.MUTE))
+            c.addView(Ui.text(this, "Blocker is off. Turn on ${Report.APP_NAME} under Accessibility.", 15f, true, Ui.CORAL))
+            c.addView(Ui.text(this, "If Android says the setting is restricted: open App info for ${Report.APP_NAME}, tap the ⋮ menu, choose \"Allow restricted settings\", then try again.", 13f, color = Ui.MUTE))
             c.addView(Ui.button(this, "Open Accessibility settings") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Ui.lp(this, 8))
             c.addView(Ui.button(this, "Open App info") {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))

@@ -32,8 +32,9 @@ android {
             buildConfigField("boolean", "FAMILY", "true")
         }
     }
-    // FTCE Study bundles the same Study Time web app that is published as the artifact.
-    sourceSets["ftce"].assets.srcDir("../../web")
+    // Both apps bundle web/: FTCE Study runs the Study Time web app (index.html); both show help.html,
+    // the help pages built from docs/wiki by tools/build-help.py.
+    sourceSets["main"].assets.srcDir("../../web")
 
     // One permanent key (from the repo secret SIGNING_KEYSTORE_B64) so new builds install over old ones.
     // Without the secret, builds fall back to a throwaway debug key and need an uninstall first.

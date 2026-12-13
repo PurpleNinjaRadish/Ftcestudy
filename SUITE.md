@@ -99,8 +99,10 @@ Shortcuts → Automation → App → pick the feed apps → Is Opened → Run Im
 
 ## Web version (GitHub Pages)
 
-`web/` is published to https://purpleninjaradish.github.io/Ftcestudy/ by `.github/workflows/pages.yml` (FTCE Study repo only).
-It is the same app as the phone apps' study screen, plus:
+`.github/workflows/pages.yml` (FTCE Study repo only) publishes https://purpleninjaradish.github.io/Ftcestudy/ :
+`/` is `site/index.html`, a page linking to every version (it sends old `#quick`, `#import`, `#help` and `#report` links,
+and the installed Home Screen app, on to `/app/`), and `/app/` is `web/`. The web app is the same app as the phone apps'
+study screen, plus:
 
 - **Home Screen app:** `manifest.webmanifest`, icons and `sw.js` (offline copy; the page is fetched fresh when online).
 - **FTCE helper bookmark:** browsers can't download FTCE pages from another site, so the student runs a bookmark on the official
@@ -128,3 +130,18 @@ loaded, current screen, settings, recent errors, and the question or source bein
 crashes and offers to report them on the next launch. Never attached: names, AI keys, progress, assignments.
 A follow-up email is optional, goes only to the relay and is emailed privately to the developer.
 Labels: `beta` + type (`bug`, `wrong answer`, `content`, `crash`, `enhancement`) + platform (`web`, `android`, `ios`).
+
+## Help pages and wiki
+
+One source, `docs/wiki/*.md` (order and groups from `_Sidebar.md`), becomes:
+
+- the **GitHub wiki**: `.github/workflows/wiki.yml` copies it on every change (the wiki must have one page created by hand first);
+- the app's **Help** (the **?** button, also `#help/Page-Name` links) and `web/help.html`, a stand-alone help page that
+  the web site serves and both phone apps bundle (StudyLock and Doomscroll mode open it from their settings).
+  `tools/build-help.py` builds both; the build and Pages workflows run it, so editing `docs/wiki` on GitHub updates
+  every version. Run it locally after editing: `python3 tools/build-help.py`.
+
+Links between pages use the wiki style, `[text](Page-Name)`. Supported formatting: headings, lists (one level of
+nesting), numbered lists, `>` tips, tables, bold, italics, `code` and links.
+
+The Chrome extension is published as `Doom-Scroll-Study-Chrome.zip` on the FTCE Study release "latest".
