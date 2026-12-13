@@ -22,7 +22,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: "8.7"
+      - name: Use the permanent signing key (if set up)
+        env:
+          KS: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/study.jks"
+            echo "SIGNING_KEYSTORE=$RUNNER_TEMP/study.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No SIGNING_KEYSTORE_B64 secret: this APK uses a throwaway key, so uninstall the old app before installing it."
+          fi
       - name: Build ${{ env.APP }}
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         working-directory: android
         run: |
           TASK="assemble$(echo ${FLAVOR:0:1} | tr a-z A-Z)${FLAVOR:1}Debug"

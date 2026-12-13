@@ -33,10 +33,26 @@ android {
     // FTCE Study bundles the same Study Time web app that is published as the artifact.
     sourceSets["ftce"].assets.srcDir("../../web")
 
+    // One permanent key (from the repo secret SIGNING_KEYSTORE_B64) so new builds install over old ones.
+    // Without the secret, builds fall back to a throwaway debug key and need an uninstall first.
+    val ksPath = System.getenv("SIGNING_KEYSTORE")
+    signingConfigs {
+        create("shared") {
+            if (ksPath != null) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("SIGNING_PASSWORD")
+                keyAlias = "study"
+                keyPassword = System.getenv("SIGNING_PASSWORD")
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (ksPath != null) signingConfig = signingConfigs.getByName("shared")
+        }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (ksPath != null) "shared" else "debug")
         }
     }
     compileOptions {
