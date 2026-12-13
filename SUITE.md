@@ -96,3 +96,17 @@ Native SwiftUI with Apple's Screen Time frameworks. Each app has three extension
 ## iPhone shortcut (no Mac needed, soft)
 
 Shortcuts → Automation → App → pick the feed apps → Is Opened → Run Immediately → **Open URLs** with your Study Time link + `#quick`. It opens 3 quick questions. It can be swiped away.
+
+## Web version (GitHub Pages)
+
+`web/` is published to https://purpleninjaradish.github.io/Ftcestudy/ by `.github/workflows/pages.yml` (FTCE Study repo only).
+It is the same app as the phone apps' study screen, plus:
+
+- **Home Screen app:** `manifest.webmanifest`, icons and `sw.js` (offline copy; the page is fetched fresh when online).
+- **FTCE helper bookmark:** browsers can't download FTCE pages from another site, so the student runs a bookmark on the official
+  FTCE preparation page. It collects that test's official pages in the student's own browser and either sends them to the app
+  (`postMessage`, accepted only from fl.nesinc.com) or saves an `ftce-official-*.json` file to load with **Load a saved FTCE file**.
+  An iPhone Home Screen app keeps storage separate from Safari, so there the app tells students to use the file.
+- **AI:** the student's own key (Gemini, Claude or OpenAI), saved only in that browser, called directly from the device. Still marked AI.
+- **Read aloud:** the device's built-in voice.
+- **Practice breaks on iPhone:** a Shortcuts automation that opens `…/Ftcestudy/#quick` when a social app opens.

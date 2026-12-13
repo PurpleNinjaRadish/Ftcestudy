@@ -382,7 +382,7 @@ function parseComps(lines,skipSkills){const comps=[];let c=null,sec='';
    "Question N" · "Competency N—Title" · "DIRECTIONS: …" · stem paragraphs/blockquotes · "Choose an answer" · choices (list) · Answer button · "Correct Response: X." */
 const GENERIC_DIR=/^read the question and (select|choose) the best (response|answer)\.?$/i;
 const ANSWER_UI=/^(Answer|Answer\s*Enter to expand.*|Enter to expand.*|Answer (expanded|collapsed)|Print|Print All Questions|Print Question|Back to top|Home|Previous|Next|Top)$/i;
-function isQuestionPage(lines){return lines.filter(l=>/^(## )?Question\s+\d+(\s+of\s+\d+)?$/i.test(l.trim())).length>=2||lines.filter(l=>/^Choose an answer/i.test(l)).length>=2}
+function isQuestionPage(lines){const qn=lines.filter(l=>/^(## )?Question\s+\d+(\s+of\s+\d+)?$/i.test(l.trim())).length;return qn>=2||lines.filter(l=>/^Choose an answer/i.test(l)).length>=2||(qn>=1&&lines.some(l=>/Correct Response|^Choose an answer/i.test(l)))}
 function parseOfficialQs(lines,imgs){const qs=[];let comp=null,sec='',q=null,saw=false;
  const done=()=>{if(q){if(!q.stem.length&&q.dir){q.stem=[q.dir];q.dir=''}if(q.ch.length>=2&&q.stem.length)qs.push(q)}q=null};
  for(let L of lines){L=L.replace(/^## /,'').trim();let m;
@@ -500,18 +500,21 @@ function nativeCall(action,payload){return new Promise((ok,no)=>{const id='n'+(+
  try{if(window.DSNative){if(action==='fetch')window.DSNative.fetchStart(id,payload);else window.DSNative.aiStart(id,payload)}else IOS.postMessage({action,id,payload})}catch(e){delete pend[id];no(e)}
  setTimeout(()=>{if(pend[id]){delete pend[id];no(new Error('Timed out'))}},action==='fetch'?60000:150000)})}
 const canDownload=()=>IN_APP;
+/* the plain web version (GitHub Pages): no app bridge and no Claude runtime */
+const HAS_CLAUDE=!!(window.claude&&window.claude.use);
+const ON_WEB=!IN_APP&&!HAS_CLAUDE&&/^https?:$/.test(location.protocol);
+const APP_URL=location.href.split('#')[0].split('?')[0];
+/* which official FTCE page belongs to which exam (shared by the app download and the FTCE helper) */
+function officialUrlOk(e,u){const own=e.tok,others=EXAMS.filter(x=>x.prep===e.prep&&x.c!==e.c).flatMap(x=>x.tok);
+ return /^https:\/\/(www\.)?fl\.nesinc\.com\/(studyguide|Worksheets)\//i.test(u)&&!/_bib_|FL_SG_about_/i.test(u)&&!(others.length&&/FL_SG_obj_/i.test(u))
+  &&(!/Worksheets\//i.test(u)||!e.ws||u.includes(`FL${e.ws}_`))&&(own.some(t=>u.includes(t))||!others.some(t=>u.includes(t)))}
 /* downloads this exam's official FTCE preparation pages on the device and indexes them */
 async function grabOfficial(code,onStep){const e=EX(code);const base=prepUrl(e);
  onStep('Opening the official FTCE preparation page…');
  const html=await nativeCall('fetch',base);const doc=new DOMParser().parseFromString(html,'text/html');
  const own=e.tok,others=EXAMS.filter(x=>x.prep===e.prep&&x.c!==e.c).flatMap(x=>x.tok);
  const links=[...new Set([...doc.querySelectorAll('a[href]')].map(a=>{try{return new URL(a.getAttribute('href'),base).href}catch(x){return ''}}))]
-  .filter(u=>/^https:\/\/(www\.)?fl\.nesinc\.com\/(studyguide|Worksheets)\//i.test(u))
-  .filter(u=>!/_bib_|FL_SG_about_/i.test(u))
-  .filter(u=>!(others.length&&/FL_SG_obj_/i.test(u)))
-  .filter(u=>!/Worksheets\//i.test(u)||!e.ws||u.includes(`FL${e.ws}_`))
-  .filter(u=>own.some(t=>u.includes(t))||!others.some(t=>u.includes(t)))
-  .map(u=>u.replace(/\/intro\.asp$/i,'/print.asp'));
+  .filter(u=>officialUrlOk(e,u)).map(u=>u.replace(/\/intro\.asp$/i,'/print.asp'));
  if(!links.length&&e.ws)links.push(wsUrl(e));
  const got=[];
  for(let i=0;i<links.length;i++){const u=links[i];onStep(`Downloading ${i+1} of ${links.length}: ${u.split('/').pop()}`);
@@ -525,9 +528,18 @@ async function grabOfficial(code,onStep){const e=EX(code);const base=prepUrl(e);
 
 /* ================= AI (always labeled AI in the app) ================= */
 let samp;
+const WEBAI_DEF={gemini:'gemini-flash-latest',claude:'claude-haiku-5-5',openai:'gpt-5.4-mini'};
+function webAiCfg(){try{return JSON.parse(localStorage.getItem('ftceAI')||'{}')}catch(e){return {}}}
+/* web version: calls the AI provider straight from this device with the student's own key */
+async function webAi(prompt){const c=webAiCfg(),p=c.p||'gemini';if(!c.key)throw new Error('Add your AI key under Me → AI for this web app.');const m=c.model||WEBAI_DEF[p];let r,j;
+ const fail=async()=>{let msg='';try{const x=await r.json();msg=x.error?.message||x.error||''}catch(e){}throw new Error(`AI error ${r.status}${msg?': '+msg:''}`)};
+ if(p==='claude'){r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:m,max_tokens:4096,messages:[{role:'user',content:prompt}]})});if(!r.ok)await fail();j=await r.json();return (j.content||[]).map(x=>x.text||'').join('')}
+ if(p==='openai'){r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+c.key},body:JSON.stringify({model:m,messages:[{role:'user',content:prompt}]})});if(!r.ok)await fail();j=await r.json();return j.choices[0].message.content}
+ r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':c.key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});if(!r.ok)await fail();j=await r.json();return ((j.candidates||[])[0]?.content?.parts||[]).map(x=>x.text||'').join('')}
 async function aiText(prompt){
  if(IN_APP)return await nativeCall('ai',prompt);
- if(window.claude&&window.claude.use){samp=samp||await window.claude.use('sample');if(samp){const r=await samp(prompt,{modelTier:'default'});return r.text}}
+ if(HAS_CLAUDE){samp=samp||await window.claude.use('sample');if(samp){const r=await samp(prompt,{modelTier:'default'});return r.text}}
+ if(ON_WEB||webAiCfg().key)return await webAi(prompt);
  throw new Error('AI is not available here. In the FTCE Study phone app, add an AI key in Doomscroll settings.')}
 async function aiJSON(prompt){const t=await aiText(prompt);const s=t.indexOf('{'),a=t.indexOf('[');const st=s<0?a:a<0?s:Math.min(s,a);const en=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));if(st<0||en<=st)throw new Error('The AI reply was not in the expected format.');return JSON.parse(t.slice(st,en+1))}
 
@@ -551,6 +563,48 @@ const qExp=q=>q.exp?{t:q.exp,ai:false}:q.aiExp?{t:q.aiExp,ai:true}:null;
 /* ================= sync questions to Doomscroll mode (in the app) ================= */
 function deckJSON(){const qs=pool('qs').filter(q=>!q.gen||q.kind!=='official').slice(0,600);return JSON.stringify({format:'doomscroll-deck-v1',name:'FTCE Study '+S.focus.join('+'),questions:qs.map(q=>({id:q.id,q:q.q,choices:q.ch,answer:q.a,explanation:q.exp||'',subtest:EX(q.ex)?.n||''}))})}
 function syncNative(){if(!IN_APP||!S.focus.length)return false;try{const t=deckJSON();if(window.DSNative)window.DSNative.importDeck(t);else IOS.postMessage({action:'importDeck',id:'deck',payload:t,deck:t});return true}catch(e){return false}}
+
+/* ================= FTCE helper (web version) =================
+   A bookmark the student runs on the official FTCE preparation page. It collects that exam's
+   official pages in the student's own browser, then hands them to this app or saves them as a file. */
+function ftceHelper(APP){
+ const ORIGIN=new URL(APP).origin;
+ if(!/(^|\.)nesinc\.com$/.test(location.hostname)){alert('Open the FTCE preparation page for your test on fl.nesinc.com, then tap the FTCE helper bookmark again.');return}
+ const old=document.getElementById('ftce-helper');if(old)old.remove();
+ const box=document.createElement('div');box.id='ftce-helper';box.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#0d3b45;color:#fff;font:16px/1.45 -apple-system,system-ui,sans-serif;padding:16px 16px 24px;box-shadow:0 -6px 24px rgba(0,0,0,.5)';document.body.appendChild(box);
+ const msg=document.createElement('p');msg.style.margin='0 0 10px';box.appendChild(msg);const say=t=>{msg.textContent='FTCE Study helper: '+t};
+ const btn=(label,fn,main)=>{const b=document.createElement('button');b.textContent=label;b.style.cssText='font:inherit;font-weight:700;padding:11px 16px;margin:4px 8px 0 0;border:0;border-radius:12px;color:#fff;background:'+(main?'#ff6b4a':'#1b6371');b.onclick=fn;box.appendChild(b)};
+ const grab=async u=>{try{const r=await fetch(u,{credentials:'same-origin'});return r.ok?await r.text():''}catch(e){return ''}};
+ (async()=>{const pages=[{url:location.href,html:document.documentElement.outerHTML}];
+  const links=[...new Set([...document.querySelectorAll('a[href]')].map(a=>a.href).filter(u=>/^https:\/\/(www\.)?fl\.nesinc\.com\/(studyguide|Worksheets)\//i.test(u)&&!/_bib_|FL_SG_about_/i.test(u)).map(u=>u.replace(/^https:\/\/(www\.)?fl\.nesinc\.com/i,location.origin).replace(/\/intro\.asp$/i,'/print.asp')))];
+  for(let i=0;i<links.length;i++){const u=links[i];say(`collecting official page ${i+1} of ${links.length}…`);let h=await grab(u);
+   if(!h&&/print\.asp$/i.test(u)){const ih=await grab(u.replace(/print\.asp$/i,'intro.asp'));if(ih){const d=new DOMParser().parseFromString(ih,'text/html');const qp=[...new Set([...d.querySelectorAll('a[href]')].map(a=>{try{return new URL(a.getAttribute('href'),u).href}catch(e){return ''}}).filter(x=>/\/\d{2,3}\.asp$/i.test(x)))].slice(0,150);for(const q of qp){say('collecting sample question '+q.split('/').pop());h+=await grab(q)}}}
+   if(h)pages.push({url:u,html:h})}
+  const data={type:'ftce-pages',from:location.href,at:Date.now(),pages};
+  say(`collected ${pages.length} official page${pages.length>1?'s':''}. Send them to FTCE Study:`);
+  btn('Send to FTCE Study',()=>{const w=window.open(APP+'#import','ftcestudy');if(!w){alert('Allow pop-ups for this site, or use Save as file.');return}
+   const post=()=>{try{w.postMessage(data,ORIGIN)}catch(e){}};[1500,4000,9000].forEach(t=>setTimeout(post,t));
+   addEventListener('message',e=>{if(e.origin!==ORIGIN||!e.data)return;if(e.data.type==='ftce-ready')post();if(e.data.type==='ftce-got')say('sent! Switch to the FTCE Study tab.')})},true);
+  btn('Save as file',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...data,type:'ftce-bundle'})],{type:'application/json'}));a.download='ftce-official-'+(new URL(location.href).searchParams.get('test')||'pages')+'.json';document.body.appendChild(a);a.click();say('saved. In FTCE Study, open Library → Load a saved FTCE file and pick this file.')});
+  btn('Close',()=>box.remove())})()}
+const helperCode=()=>'javascript:'+encodeURIComponent(`(${ftceHelper.toString()})(${JSON.stringify(APP_URL)})`);
+/* pages that arrive from the FTCE helper (message or saved file) */
+let lastImport=0;
+async function importOfficialPages(pages,onStep){
+ const prep=pages.find(p=>/prepPage\.asp/i.test(p.url||''));const test=prep?(new URL(prep.url).searchParams.get('test')||'').toUpperCase():'';
+ let targets=S.focus.filter(c=>!test||EX(c).prep.toUpperCase()===test);
+ if(!targets.length){const cands=EXAMS.filter(e=>test&&e.prep.toUpperCase()===test);
+  if(cands.length===1)targets=[cands[0].c];
+  else if(cands.length>1)targets=await new Promise(ok=>{window.__pickImport=ok;modal(`<h2>Which exam are these for?</h2><p class="small mute">These official pages cover several tests.</p><div class="col">${cands.map(e=>`<button data-act="pickImport" data-c="${e.c}">${esc(e.n)}</button>`).join('')}</div>`)});
+  else targets=S.focus.slice(0,1)}
+ if(!targets.length)throw new Error('Pick your exam in FTCE Study first, then run the FTCE helper again.');
+ const got=[];
+ for(const c of targets){if(!S.focus.includes(c))S.focus=S.set.multi?[...S.focus,c]:[c];S.exams[c]=S.exams[c]||{added:dkey()};await loadLib(c);const e=EX(c);
+  const use=pages.filter(p=>p!==prep&&p.html&&(officialUrlOk(e,p.url||'')||!prep));
+  for(let i=0;i<use.length;i++){const p=use[i];onStep&&onStep(`Reading ${i+1} of ${use.length}…`);const t=(new DOMParser().parseFromString(p.html,'text/html').title||String(p.url).split('/').pop()).trim();
+   try{got.push(await ingest(c,{name:'FTCE: '+t,html:p.html,url:p.url,kind:'official'}))}catch(err){}}
+  if(got.length){S.hadOfficial=1;delete LIB[c].refresh;await saveLib(c)}}
+ save();checkAch();return {got,targets}}
 
 /* ================= feedback helpers ================= */
 let toastT;
@@ -648,13 +702,31 @@ function officialCard(c){const e=EX(c),L=LIB[c]||emptyLib(c);const noKey=L.sourc
   ${L.refresh?`<p class="small" style="color:var(--sun)">The app now reads FTCE question pages better and removed flashcards it had built from question text. ${canDownload()?'Tap Update official materials':'Load your saved FTCE pages again'} to re-read them.</p>`:''}
   ${noKey?`<p class="small" style="color:var(--sun)">${noKey} questions were found without their answers. ${canDownload()?'Try Update official materials.':'Before saving the Print All Questions page, tap each Answer button so the answers show, or save the page as HTML instead of PDF.'}</p>`:''}
   ${canDownload()?`<div class="row" style="margin-top:10px"><button class="big" data-act="grab" data-c="${c}" ${grabbing[c]?'disabled':''}>${grabbing[c]?'Downloading…':off.length?'Update official materials':'Download official FTCE materials'}</button></div><p class="small mute" id="grab-${c}">${grabbing[c]||'Downloads the competencies, skills and official sample questions from the FTCE website onto this device.'}</p>`
-  :`<ol class="small" style="padding-left:1.2em;margin:10px 0">
+  :ON_WEB?helperCard(c,e):`<ol class="small" style="padding-left:1.2em;margin:10px 0">
    <li>Open the official <a href="${prepUrl(e)}" target="_blank" rel="noopener">FTCE preparation page for this test</a>${e.ws?` and the <a href="${wsUrl(e)}" target="_blank" rel="noopener">competencies and skills worksheet</a>`:''}.</li>
    <li>On the preparation page, open the Test Information Guide sections, including each <b>Multiple-Choice Questions</b> section, then tap <b>Print All Questions</b>.</li>
    <li>Save each page: on a computer press Ctrl+S (Web page, HTML only); on a phone use Share → Print → Save as PDF.</li>
    <li>Load the saved files here. The app spots official FTCE pages on its own.</li></ol>
    <div class="row"><button class="big" data-act="addFiles" data-c="${c}" data-k="official">Load saved FTCE pages</button></div>
    <p class="small mute">Tip: the FTCE Study phone app downloads all of this for you in one tap.</p>`}</div>`}
+
+/* web version: the FTCE helper bookmark does the downloading in the student's own browser */
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const STANDALONE=(()=>{try{return matchMedia('(display-mode: standalone)').matches||!!navigator.standalone}catch(e){return false}})();
+function helperCard(c,e){return `<div style="margin-top:10px"><p class="small"><b>One-time setup: the FTCE helper bookmark.</b> It collects this test's official pages (competencies, skills and sample questions with answers) on the FTCE site and sends them here.</p>
+ ${isIOS?`<ol class="small" style="padding-left:1.2em;margin:8px 0">
+  <li>Tap <b>Copy the FTCE helper</b> below.</li>
+  <li>In Safari, tap Share → <b>Add Bookmark</b>, name it <b>FTCE helper</b>, and save.</li>
+  <li>Open Bookmarks → <b>Edit</b> → tap <b>FTCE helper</b>, clear the address, paste, and tap Done.</li></ol>`
+ :`<ol class="small" style="padding-left:1.2em;margin:8px 0"><li>Drag this button to your bookmarks bar: <a class="chip" style="display:inline-flex;align-items:center;text-decoration:none;color:#1b2b2e;background:var(--sun)" href="${esc(helperCode())}" onclick="return false" draggable="true">FTCE helper</a></li><li>Or tap <b>Copy the FTCE helper</b> and paste it as the address of a new bookmark.</li></ol>`}
+ <div class="row"><button data-act="copyHelper">Copy the FTCE helper</button><span class="small mute" id="helperMsg"></span></div>
+ <p class="small" style="margin-top:12px"><b>Each time you want the official material:</b></p>
+ <ol class="small" style="padding-left:1.2em;margin:6px 0"><li>${STANDALONE?'In Safari, open':'Open'} the <a href="${prepUrl(e)}" target="_blank" rel="noopener">official FTCE preparation page for test ${e.c}</a>.</li><li>Tap the <b>FTCE helper</b> bookmark${isIOS?' (Bookmarks, or type “FTCE helper” in the address bar and tap the bookmark)':''}.</li>
+ ${STANDALONE?`<li>When it says it's done, tap <b>Save as file</b>. Then come back to this app and tap <b>Load a saved FTCE file</b> below (look in Files → Downloads). The Home Screen app keeps its own storage, so <b>Send to FTCE Study</b> would go to Safari's copy instead.</li>`
+ :`<li>When it says it's done, tap <b>Send to FTCE Study</b>. If that doesn't arrive, tap <b>Save as file</b> and load the file here.</li>`}</ol>
+ <p class="small mute">You can also load FTCE pages you saved yourself as PDF or web pages.</p>
+ <div class="row"><button class="big" data-act="addFiles" data-c="${c}" data-k="official">Load a saved FTCE file</button></div>
+ <p class="small mute" id="grab-${c}">${grabbing[c]||''}</p></div>`}
 
 /* ================= home ================= */
 RENDER.home=()=>{const v=$('#v-home');if(!S.focus.length){v.innerHTML=`<div class="card"><h2>Pick your exam</h2><p>Choose the FTCE test you're studying for to get started.</p><button class="big" data-act="openExams">Choose an exam</button></div>`;return}
@@ -811,6 +883,7 @@ RENDER.lib=()=>{const v=$('#v-lib');const codes=[...new Set([...S.focus,...Objec
 let addFor=null,addKind='';
 async function addFiles(files){const c=addFor;const msg=t=>{const e=$('#lib-'+c)||$('#grab-'+c);if(e)e.textContent=t};let n=0;
  for(const f of files){try{msg('Reading '+f.name+'…');const r=await readFile(f,msg);let src;
+  if(/\.json$/i.test(f.name)){let j=null;try{j=JSON.parse(r.text||'')}catch(x){}if(j&&j.type==='ftce-bundle'&&Array.isArray(j.pages)){const res=await importOfficialPages(j.pages,msg);n++;msg(`Loaded ${res.got.length} official FTCE pages from ${f.name}.`);continue}}
   if(/\.(csv|json)$/i.test(f.name)){const qs=bankFrom(r.text||'',f.name);if(qs.length){src=await ingestBank(c,f.name,qs)}}
   if(!src)src=await ingest(c,{name:f.name,...r,kind:addKind||undefined});n++;if(src.kind==='official'){S.hadOfficial=1;if(LIB[c].refresh){delete LIB[c].refresh;await saveLib(c)}}msg(`Added ${f.name}: ${src.n.q} questions, ${src.n.k} passages${src.n.comps?`, ${src.n.comps} competencies`:''}.`)}
   catch(err){msg(err.message||('Could not read '+f.name))}}
@@ -839,6 +912,12 @@ RENDER.me=()=>{const v=$('#v-me');const tt=trickyTypes();const L1=level();
   <div><b>Split into sessions</b><div class="row" style="margin-top:6px">${[1,2,3,4,5,6].map(n=>`<button class="chip ${S.set.splits===n?'on':''}" data-act="setSplits" data-n="${n}" ${S.set.goal/n<3?'disabled':''}>${n}</button>`).join('')}</div></div>
   <div><b>Each session</b><div class="row" style="margin-top:6px">${[['choose','I pick'],['spin','Spin the wheel'],['mix','Mix it up']].map(([k,l])=>`<button class="chip ${S.set.how===k?'on':''}" data-act="setHow" data-k="${k}">${l}</button>`).join('')}</div></div>
   <div><b>Read-aloud speed</b> <span class="small mute" id="rateV">${S.set.rate}x</span><input type="range" min="0.7" max="1.5" step="0.1" value="${S.set.rate}" data-set="rate" aria-label="Read-aloud speed" style="padding:0"></div></div>
+ ${ON_WEB?`<div class="card" style="margin-top:12px"><h3>${aiBadge} AI for this web app</h3><p class="small mute">AI help (study guides, explanations, the AI coach, traps) uses your own AI key. It is saved only in this browser on this device and sent only to the provider you pick. A free Gemini key comes from Google AI Studio. Don't save a key on a shared computer.</p>
+  <div class="col"><select id="waiP" aria-label="AI provider">${[['gemini','Google Gemini'],['claude','Anthropic Claude'],['openai','OpenAI']].map(([k,l])=>`<option value="${k}" ${(webAiCfg().p||'gemini')===k?'selected':''}>${l}</option>`).join('')}</select>
+  <input id="waiK" type="password" autocomplete="off" placeholder="${webAiCfg().key?'Key saved. Paste a new one to replace it':'API key'}" aria-label="API key"><input id="waiM" placeholder="Model (blank = default)" value="${esc(webAiCfg().model||'')}" aria-label="Model">
+  <div class="row"><button data-act="saveWebAI">Save AI settings</button>${webAiCfg().key?'<button class="ghost" data-act="clearWebAI">Remove key</button>':''}<span class="small mute" id="waiMsg"></span></div></div></div>
+ <div class="card" style="margin-top:12px"><h3>Put FTCE Study on your home screen</h3><p class="small">${isIOS?'In Safari, tap Share → <b>Add to Home Screen</b>. It opens like an app, works offline, and keeps your progress on this phone.':'In your browser menu, choose <b>Install app</b> or <b>Add to Home Screen</b>. It opens like an app and works offline.'}</p>
+  <p class="small"><b>iPhone practice breaks:</b> in the Shortcuts app, create an Automation → App → pick Instagram, TikTok, YouTube or X → Is Opened → Run Immediately → <b>Open URLs</b> with <code>${esc(APP_URL)}#quick</code>. It opens 3 quick questions each time.</p></div>`:''}
  <div class="card" style="margin-top:12px"><h3>Doomscroll mode</h3>${IN_APP?`<p class="small">Practice breaks inside Instagram, X, YouTube Shorts and TikTok, using the questions from the exam you're studying. They sync automatically.</p>${window.DSNative?'<button class="big" data-act="openDoomscroll">Open Doomscroll settings</button>':'<p class="small mute">Use the Doomscroll tab to turn it on.</p>'}`:`<p class="small mute">Practice breaks inside your feeds need the FTCE Study phone app. On a computer, the Doomscroll Chrome extension can import this deck.</p><button data-act="copyDeck">Copy question deck</button> <span class="small mute" id="deckMsg"></span>`}</div>
  <div class="card" style="margin-top:12px"><h3>About the content</h3><p class="small">${kbadge('official')} comes from official FTCE pages you loaded. ${kbadge('mine')} comes from your files. ${aiBadge} is written by AI. The built-in strategy coach is general test-taking advice written for this app, not FTCE material.</p></div>
  <div class="card" style="margin-top:12px"><h3>Back up progress</h3><p class="small mute">Progress and materials are saved in this browser on this device.</p><div class="row"><button data-act="copyBk">Copy progress backup</button><button class="ghost" data-act="reset">Reset everything</button></div><textarea id="bkIn" rows="2" style="margin-top:8px" placeholder="Paste a backup to restore" aria-label="Backup"></textarea><button style="margin-top:8px" data-act="restore">Restore</button><p class="small mute" id="bkMsg"></p></div>`};
@@ -1140,6 +1219,10 @@ ACT.aiComp=async b=>{const {code,key}=compCtx;const comp=findComp(code,key);if(!
 ACT.aiExam=async b=>{const c=b.dataset.c;b.disabled=true;b.innerHTML='Thinking…';try{S.ai[c+'|exam|tricky']=await aiTricky(c,null);save();RENDER.me()}catch(err){b.disabled=false;b.textContent='Try again';toast(err.message)}};
 ACT.aiGen=async b=>{const c=b.dataset.c,key=$('#aiComp-'+c).value,out=$('#aiGen-'+c);b.disabled=true;out.textContent='AI is writing questions…';
  try{const n=await aiGenQs(c,key,8);S.set.useAI=true;save();RENDER.lib();const e=$('#aiGen-'+c);if(e)e.textContent=`Added ${n} AI questions (marked AI). "Include AI-generated practice" is now on.`}catch(err){b.disabled=false;out.textContent=err.message}};
+ACT.copyHelper=async()=>{const m=$('#helperMsg');try{await navigator.clipboard.writeText(helperCode());m.textContent='Copied. Now add it as a bookmark.'}catch(e){m.innerHTML='';const t=document.createElement('textarea');t.value=helperCode();t.rows=3;m.appendChild(t);t.select();m.append(' Copy was blocked: select this text and copy it.')}};
+ACT.pickImport=b=>{closeModal();const f=window.__pickImport;window.__pickImport=null;f&&f([b.dataset.c])};
+ACT.saveWebAI=()=>{const c=webAiCfg();c.p=$('#waiP').value;const k=$('#waiK').value.trim();if(k)c.key=k;c.model=$('#waiM').value.trim();try{localStorage.setItem('ftceAI',JSON.stringify(c))}catch(e){}$('#waiMsg').textContent=c.key?'Saved on this device.':'Saved. Add a key to turn AI on.';$('#waiK').value=''};
+ACT.clearWebAI=()=>{try{localStorage.removeItem('ftceAI')}catch(e){}RENDER.me()};
 ACT.openDoomscroll=()=>{try{window.DSNative.openDoomscroll()}catch(e){}};
 ACT.copyDeck=async()=>{const t=deckJSON();try{await navigator.clipboard.writeText(t);$('#deckMsg').textContent='Copied.'}catch(e){$('#bkIn').value=t;$('#deckMsg').textContent='Copy was blocked; the deck is in the box below.'}};
 ACT.copyBk=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);$('#bkMsg').textContent='Backup copied. Materials are not included; reload them from the Library.'}catch(e){$('#bkIn').value=t;$('#bkMsg').textContent='Copy was blocked; the backup is in the box above.'}};
@@ -1170,8 +1253,23 @@ async function migrate(){if(localStorage.getItem(KEY))return;let old;try{old=JSO
   S.exams[c]=S.exams[c]||{added:dkey()};await saveLib(c)}
  const ks=Object.keys(S.exams);if(ks.length){S.focus=[ks[0]];S.onboarded=1}save()}
 
+/* ================= web version: FTCE helper messages and home-screen app ================= */
+if(ON_WEB){
+ addEventListener('message',async e=>{if(!/^https:\/\/(www\.)?fl\.nesinc\.com$/.test(e.origin))return;const d=e.data;if(!d||d.type!=='ftce-pages'||!Array.isArray(d.pages)||d.at===lastImport)return;lastImport=d.at;
+  try{e.source&&e.source.postMessage({type:'ftce-got'},e.origin)}catch(x){}
+  modal('<h2>Reading the official FTCE pages…</h2><p class="small mute" id="impMsg"></p>');
+  try{const r=await importOfficialPages(d.pages,t=>{const m=$('#impMsg');if(m)m.textContent=t});const L=LIB[r.targets[0]];header();
+   if(!S.onboarded){obStep=2;show('onboard')}else show(cur==='run'?'home':cur);
+   modal(`<h2>Official material loaded</h2><p>${r.got.length} official pages for ${r.targets.map(c=>esc(EX(c).n)).join(', ')}: ${L.comps.length} competencies and ${L.qs.filter(q=>q.sample).length} official sample questions.</p><button class="big" data-act="closeModal">Start studying</button>`)}catch(err){modal(`<h2>Could not load the pages</h2><p>${esc(err.message)}</p><button class="big" data-act="closeModal">OK</button>`)}});
+ const add=(t,a)=>{const el=document.createElement(t);Object.entries(a).forEach(([k,v])=>el.setAttribute(k,v));document.head.appendChild(el)};
+ add('link',{rel:'manifest',href:'manifest.webmanifest'});add('link',{rel:'apple-touch-icon',href:'apple-touch-icon.png'});
+ add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});add('meta',{name:'mobile-web-app-capable',content:'yes'});add('meta',{name:'apple-mobile-web-app-title',content:'FTCE Study'});add('meta',{name:'theme-color',content:'#0d3b45'});
+ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
+
 /* ================= start ================= */
-(async()=>{await migrate();await Promise.all(Object.keys(S.exams).map(loadLib));applyFreeze();checkAch(true);
+(async()=>{if(ON_WEB&&location.hash==='#import'&&window.opener){try{window.opener.postMessage({type:'ftce-ready'},'*')}catch(e){}}
+ await migrate();await Promise.all(Object.keys(S.exams).map(loadLib));applyFreeze();checkAch(true);
  if(!S.focus.length||!S.onboarded){obStep=S.focus.length?2:1;show('onboard')}else show('home');
  if(location.hash==='#quick'&&S.focus.length)startRun('quiz',{n:3});
  addEventListener('hashchange',()=>{if(location.hash==='#quick'&&!R&&S.focus.length)startRun('quiz',{n:3})});

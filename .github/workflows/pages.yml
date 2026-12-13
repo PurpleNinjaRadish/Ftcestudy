@@ -1,0 +1,35 @@
+name: Publish web app (GitHub Pages)
+# Publishes the web/ folder as the FTCE Study web app, for iPhone and any browser.
+# Runs only in the FTCE Study repo (the sync copies this file to StudyLock, where it is skipped).
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    if: contains(github.repository, 'Ftcestudy') || contains(github.repository, 'ftcestudy')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Turn on GitHub Pages if needed
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+        continue-on-error: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v4
