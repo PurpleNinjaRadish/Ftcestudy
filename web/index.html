@@ -152,6 +152,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 #sheet textarea{margin:4px 0 10px}#sheet.report{max-height:90vh}
 #helpBtn{min-height:34px;width:34px;padding:0;border-radius:50%;background:var(--p1);font-family:Fredoka,sans-serif;font-size:18px;flex:none}
 body.running #helpBtn{display:none}
+.big.off{opacity:.45;box-shadow:none}
+.obtop{margin:10px 0 4px}
+.obbar{position:sticky;bottom:0;z-index:4;background:var(--bg);border-top:2px solid var(--p1);margin:16px -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 .helpitem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:var(--p1);border:2px solid var(--p2);margin:0 0 8px;font-weight:600}
 .helpitem b{font-size:16px}
 .helpdoc{line-height:1.55}.helpdoc .h1{font-size:26px;margin:14px 0 8px}.helpdoc .h2{font-size:20px;margin:20px 0 6px;color:var(--sun)}.helpdoc .h3{font-size:17px;margin:14px 0 4px}
@@ -686,10 +689,11 @@ function header(){$('#hStreak').textContent=streak();$('#hPts').textContent=S.po
 
 /* ================= onboarding ================= */
 let obStep=1;
+/* Next on the exam step: at the top and in a bar that stays at the bottom of the screen. It waits for an exam. */
+function obNextRow(cls){const n=S.focus.length;return `<div class="row ${cls}"><button class="big${n?'':' off'}" data-act="obNext" aria-disabled="${!n}">Next</button><span class="small ${n?'':'mute'}">${n?`Chosen: <b>${S.focus.map(c=>EX(c).n).map(esc).join(', ')}</b>`:'Choose at least one exam to continue'}</span></div>`}
 RENDER.onboard=()=>{const v=$('#v-onboard');
  if(obStep===1){v.innerHTML=`<div class="card" style="background:var(--p2)"><h1>Pass your FTCE</h1><p>Pick the exam you're preparing for. The app studies only the material you load for that exam, starting with the official FTCE guides.</p><p class="small" style="margin:0">New here? ${helpLink('Getting-Started','See how FTCE Study works')}</p></div>
-  <h2 style="margin-top:18px">Which exam are you studying for?</h2>${catalogHTML()}
-  <div class="row" style="margin:16px 0"><button class="big" data-act="obNext" ${S.focus.length?'':'disabled'}>Next</button><span class="small mute">${S.focus.length?`Chosen: ${S.focus.map(c=>EX(c).n).map(esc).join(', ')}`:'Choose at least one exam'}</span></div>`;return}
+  <h2 style="margin-top:18px">Which exam are you studying for?</h2>${obNextRow('obtop')}${catalogHTML()}${obNextRow('obbar')}`;return}
  if(obStep===2){v.innerHTML=`<h2>Get the official study material</h2><p class="mute">The app learns each exam from the official FTCE preparation pages: the competencies and skills, how much each one counts, and the official sample questions.</p>
   <div class="col">${S.focus.map(c=>officialCard(c)).join('')}</div>
   <div class="row" style="margin:16px 0"><button class="big" data-act="obNext">Next</button><button class="ghost" data-act="obNext">I'll do this later</button></div>`;return}
@@ -1355,7 +1359,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 ACT.nav=b=>show(b.dataset.v);ACT.openExams=()=>show('exams');ACT.closeModal=closeModal;ACT.closeSheet=closeSheet;
 ACT.pickExam=b=>pickExam(b.dataset.c);
 ACT.unloadExam=async b=>{const c=b.dataset.c;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to remove';return}delete S.exams[c];S.focus=S.focus.filter(x=>x!==c);delete LIB[c];await kvSet('lib:'+c,null);save();RENDER.exams();header()};
-ACT.obNext=()=>{obStep++;RENDER.onboard();scrollTo(0,0)};ACT.obDone=()=>{S.onboarded=1;save();show('home')};
+ACT.obNext=()=>{if(obStep===1&&!S.focus.length){toast('Choose at least one exam first');const s=$('#catSearch');if(s){s.scrollIntoView({block:'center'});s.focus()}return}obStep++;RENDER.onboard();scrollTo(0,0)};ACT.obDone=()=>{S.onboarded=1;save();show('home')};
 ACT.setGoal=b=>{S.set.goal=+b.dataset.g;while(S.set.splits>1&&S.set.goal/S.set.splits<3)S.set.splits--;save();RENDER[cur]()};
 ACT.setSplits=b=>{S.set.splits=+b.dataset.n;save();RENDER[cur]()};ACT.setHow=b=>{S.set.how=b.dataset.k;save();RENDER[cur]()};
 ACT.setCount=b=>{S.set.count=+b.dataset.n;save();RENDER.practice()};
