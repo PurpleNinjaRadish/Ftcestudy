@@ -11,6 +11,8 @@ FTCE Study works best a little every day. You set a **daily goal** (15 minutes b
   - **Spin the wheel:** the app picks for you.
   - **Mix it up:** a different activity each session.
 
+**The timer is only for Study Time sessions.** A session shows a countdown at the top. Everything else (Practice, Learn, Math coach, Mistake review) has no timer, but the minutes you spend there still count toward your daily goal. Speed round, Match game and Exam simulation keep their own clocks, because racing the clock is the point of them.
+
 ## Ways to study
 
 | Activity | What it is |
