@@ -4,10 +4,10 @@
 
 The **Practice** tab lets you choose:
 
-- **How:** Classic quiz, Flashcards, Listen & learn, Match game, Fill the blank, Speed round, Strategy drill, or **Surprise me** (spin the wheel).
+- **How:** Classic quiz, Listen & learn, Speed round, Strategy drill, or **Surprise me** (spin the wheel). Flashcards, Match game and Fill the blank are extra games you can turn on in **Me → Settings → Extra practice games**.
 - **Questions from:** all competencies, **My weakest first**, **Tricky questions only**, or one competency.
 - **How many:** 5, 10, 20 or 30.
-- **Include my own material** and **Include AI-generated practice:** see [Your own material](Your-Own-Material) and [AI help](AI-Help).
+- **Include my own material** and **Include extra AI practice** (questions you generate; the built-in practice is always included): see [Your own material](Your-Own-Material) and [AI help](AI-Help).
 
 Official sample questions come first; questions the app builds come after.
 

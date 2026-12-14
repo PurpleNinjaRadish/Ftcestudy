@@ -18,4 +18,4 @@ The app finds questions, review passages and key terms in what you add. Scanned 
 
 ## AI practice questions
 
-**Library → AI practice questions** writes new FTCE-style questions for one competency, based on its official skills and sample questions. Pick a competency and tap **Generate 8**. Every AI question is marked **AI**. Turn on **Include AI-generated practice** to use them. See [AI help](AI-Help).
+**Library → AI practice questions** writes new FTCE-style questions for one competency, based on its official skills and sample questions. Pick a competency and tap **Generate 8**. Every AI question is marked **AI**. Turn on **Include extra AI practice** to use them. See [AI help](AI-Help).

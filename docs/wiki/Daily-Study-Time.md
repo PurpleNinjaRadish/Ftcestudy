@@ -16,13 +16,20 @@ FTCE Study works best a little every day. You set a **daily goal** (15 minutes b
 | Activity | What it is |
 |---|---|
 | Classic quiz | Exam-style questions with instant feedback |
-| Flashcards | Flip, rate, repeat |
 | Listen & learn | Hear the review, then a quick check |
-| Match game | Pair terms and answers against the clock |
-| Fill the blank | Type the missing word |
 | Speed round | 8 questions, beat the clock |
 | Strategy drill | Practice one test strategy |
 | Essay sprint | Plan, write and proofread (General Knowledge Essay) |
+
+**Extra games** are off until you turn them on in **Me → Settings → Extra practice games**:
+
+| Game | What it is |
+|---|---|
+| Flashcards | Flip, rate, repeat |
+| Match game | Pair terms and answers against the clock |
+| Fill the blank | Type the missing word |
+
+Once on, they appear in Practice, the wheel and Mix it up.
 
 You can also do a **Learn** lesson, an **Exam simulation**, or **Mistake review**. See [Practice](Practice-and-Exam-Simulation).
 
