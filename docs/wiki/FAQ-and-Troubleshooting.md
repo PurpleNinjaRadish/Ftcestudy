@@ -27,8 +27,8 @@ That happens once if your old copy came from an early build. Uninstall FTCE Stud
 ## The official material didn't load, or looks wrong
 
 - Make sure you're online and try again (**Update official materials** on Android).
-- On the web app, try **Save as file** in the FTCE helper, then **Load a saved FTCE file**.
-- If the Library says some questions were found **without their answers**, update again on Android; on the web, tap each **Answer** button on the FTCE page before saving it.
+- On the web app, save the pages again from the direct links and choose them again. See [Loading the official FTCE material](Loading-Official-FTCE-Material).
+- If the app says sample questions were saved **without their answers**, save that page again as a **Web Archive** (iPhone) or a web page with **Ctrl+S** (computer) instead of a PDF. On Android, tap **Update official materials**.
 - Still wrong? Tap **Read wrong? Report** on that source. See [Reporting a problem](Reporting-Problems).
 
 ## AI says to add a key, or shows an error

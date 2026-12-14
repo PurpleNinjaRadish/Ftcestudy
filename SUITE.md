@@ -145,3 +145,19 @@ Links between pages use the wiki style, `[text](Page-Name)`. Supported formattin
 nesting), numbered lists, `>` tips, tables, bold, italics, `code` and links.
 
 The Chrome extension is published as `Doom-Scroll-Study-Chrome.zip` on the FTCE Study release "latest".
+
+## Loading the official material on the web
+
+Browsers can't fetch FTCE pages for another site, so the web app's Library card has two steps:
+
+1. **Download the official pages:** a direct link to each official page the test needs (competencies and skills
+   worksheet, the one-page sample questions for each subtest, essay pages). The links come from
+   `web/ftce-links.json`, written by `tools/ftce-links.py` from the FTCE site's page naming (the FTCE site turns away
+   automated visitors, so the names were checked by hand). Each card also links the test's preparation page.
+2. **Point the app to the files:** Chrome and Edge on a computer pick a folder (remembered, with one-tap reload);
+   iPhone picks the saved files in Files; other browsers pick files or a folder. Only FTCE pages are read; the rest
+   of the folder is skipped. Saved pages can be HTML (Ctrl+S), Safari Web Archives (iPhone: Share → Options →
+   Web Archive, which keeps the sample-question answers), Chrome `.mhtml`, or PDF (sample-question PDFs lose the answers,
+   and the app says so).
+
+The FTCE helper bookmark is still there under "Other ways to load it".

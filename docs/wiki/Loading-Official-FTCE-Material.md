@@ -14,35 +14,36 @@ None of this is built into the app. It is loaded onto your own device for your p
 2. Tap **Download official FTCE materials**.
 3. Wait for it to finish. Later, **Update official materials** reloads them.
 
-## iPhone, iPad and computer: the FTCE helper
+## iPhone, iPad and computer: download, then point the app to the files
 
-A website isn't allowed to download pages from another website, so the web app uses a bookmark called the **FTCE helper**. You set it up once.
+A website isn't allowed to download pages from another website for you, so you save the official pages yourself and the app reads them. It takes two steps, and the app shows both in the **Library** (and during setup).
 
-**Set up the helper (once)**
+**Step 1: Download the official pages**
 
-1. In FTCE Study, open **Library** and tap **Copy the FTCE helper**.
-2. In Safari, tap **Share → Add Bookmark**, name it **FTCE helper**, and save.
-3. Open **Bookmarks → Edit**, tap **FTCE helper**, clear the address, paste, and tap **Done**.
+Your test's card has a direct link to each official page it needs, usually **Competencies and skills** and **Sample questions** (tests with subtests have one sample-questions link per subtest).
 
-On a computer you can instead drag the **FTCE helper** button from the Library to your bookmarks bar.
+- **iPhone or iPad:** tap a link. When the page opens, tap **Share**, then **Options** at the top and pick **Web Archive**, then **Save to Files**. Save every page in one folder, for example a new folder named **FTCE**. Web Archive keeps the answers to the sample questions; a PDF of the sample questions leaves them out.
+- **Computer:** click a link. On the page, press **Ctrl+S** (**⌘S** on a Mac) and save it in one folder, for example **Downloads/FTCE**.
+- **Android:** the Android app does all of this in one tap. In Chrome, tap **⋮** and the **Download** arrow to save a page.
 
-**Use it**
+If a link doesn't work, the card also links the **official FTCE page for your test**, which has everything.
 
-1. In the Library, tap the link to the **official FTCE preparation page** for your test. It opens on fl.nesinc.com.
-2. Tap the **FTCE helper** bookmark. In Safari you can also type "FTCE helper" in the address bar and tap the bookmark.
-3. A panel at the bottom collects the official pages. When it's done, tap **Send to FTCE Study**.
-4. FTCE Study opens and says **Official material loaded**.
+**Step 2: Point the app to where you saved them**
 
-> **Using FTCE Study from your iPhone Home Screen?** The Home Screen app keeps its own storage, separate from Safari. In step 3 tap **Save as file** instead. Then open FTCE Study from your Home Screen, go to **Library**, tap **Load a saved FTCE file**, and pick the file (usually in **Files → Downloads**).
+- **Chrome or Edge on a computer:** tap **Choose my FTCE folder** and pick the folder. The app reads the FTCE pages in it and skips everything else. Next time, **Reload from "FTCE"** reloads them in one tap.
+- **iPhone or iPad:** tap **Choose the saved pages**. In Files, open the folder, tap **Select**, pick the pages, and tap **Open**.
+- **Other browsers:** **Choose the saved pages**, or **Choose a folder**.
 
-## Saving pages yourself
+The app says what it loaded, for example "Loaded 2 official pages: 9 competencies and 90 official sample questions." Saving a page again replaces the old copy.
 
-You can also save FTCE pages yourself and load them with **Load a saved FTCE file**:
+> **Using FTCE Study from your iPhone Home Screen?** That's fine: the files are in the Files app, so step 2 works the same from the Home Screen app.
 
-- On the preparation page, open each **Multiple-Choice Questions** section and use **Print All Questions**. Tap each **Answer** button first so the answers show.
-- On a computer, save with **Ctrl+S** as "Web page, HTML only". On a phone, use **Share → Print → Save as PDF**.
+## Other ways
 
-The app recognizes official FTCE pages on its own.
+Under **Other ways to load it** on the card:
+
+- **The FTCE helper bookmark** collects all of a test's pages for you on the FTCE site. Set it up once: tap **Copy the FTCE helper**, add any bookmark in Safari, then edit it and paste the copied text as its address. Open your test's preparation page, tap the bookmark, and tap **Send to FTCE Study** (or **Save as file** and load that file).
+- **Load a saved FTCE file** loads a file the helper saved.
 
 ## Checking what loaded
 
