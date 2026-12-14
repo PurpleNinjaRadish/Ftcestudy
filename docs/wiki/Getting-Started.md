@@ -22,15 +22,15 @@ Open **https://purpleninjaradish.github.io/Ftcestudy/app/** in Chrome, Edge, Saf
 
 ## 2. Pick your exam
 
-The first screen lists every FTCE exam: General Knowledge (Essay, English Language Skills, Reading, Mathematics), Professional Education, and every Subject Area exam. Search by name or test number and tap **Choose**.
+The first screen lists the exams in the beta: General Knowledge (Essay, English Language Skills, Reading, Mathematics), Professional Education, and Exceptional Student Education K–12. Search by name or test number and tap **Choose**.
 
 - Studying one exam at a time is the default and works best.
 - To study more than one, turn on **Study more than one exam at a time**. You can change this later under **Me → Settings**.
 - To switch exams later, tap the exam name at the top of the screen.
 
-## 3. Load the official material
+## 3. Your study material is built in
 
-The app studies only what you load, starting with the official FTCE pages: the competencies, their skills, how much each counts, and the official sample questions. See [Loading the official FTCE material](Loading-Official-FTCE-Material).
+Each exam comes ready to study: its competencies with their share of the test, a study guide for every skill, and FTCE-style practice questions (written by AI and marked **AI**). Adding the official FTCE pages is optional and adds the official sample questions and the exact skill wording. See [Loading the official FTCE material](Loading-Official-FTCE-Material).
 
 ## 4. Choose how you like to study
 

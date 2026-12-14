@@ -6,7 +6,7 @@ FTCE Study learns each exam from the official FTCE preparation pages on **fl.nes
 - the **approximate percentage** of the test for each competency,
 - the **official sample questions** and their answers.
 
-None of this is built into the app. It is loaded onto your own device for your personal study. Official content is marked **Official FTCE** everywhere in the app.
+This step is **optional**: every exam in the beta already has a built-in pack. Loading the official pages adds the official sample questions and the exact wording of each skill. The pages are loaded onto your own device for your personal study, and official content is marked **Official FTCE** everywhere in the app.
 
 ## Android app: one tap
 

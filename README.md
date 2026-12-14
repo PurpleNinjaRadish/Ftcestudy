@@ -19,6 +19,8 @@ The app ships with no FTCE content of its own. Official material is downloaded o
 | `ios/` | iPhone app (scheme **FTCEStudy**) |
 | `extension/` | Chrome extension for Doomscroll mode on a computer |
 
+**Beta exams, ready to study:** General Knowledge (Essay, English Language Skills, Reading, Mathematics), Professional Education (083) and Exceptional Student Education K–12 (061). Each comes with a built-in pack in [`content/`](content): official competency titles and percentages, skills in our words, a study guide for every skill, and AI-written FTCE-style practice (marked AI). Students can still add the official FTCE pages and their own files.
+
 **Get it:** **[purpleninjaradish.github.io/Ftcestudy](https://purpleninjaradish.github.io/Ftcestudy/)** links to every version: the web app (any browser; on iPhone, Safari → Share → **Add to Home Screen**), the Android app, StudyLock for parents, and the Chrome extension.
 
 **How to use it:** the **?** button in the app, the [help pages](https://purpleninjaradish.github.io/Ftcestudy/app/help.html), or the [wiki](https://github.com/PurpleNinjaRadish/Ftcestudy/wiki). All three come from [`docs/wiki`](docs/wiki); edit them there.

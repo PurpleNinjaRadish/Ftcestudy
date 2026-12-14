@@ -4,6 +4,7 @@
 - Embeds the pages into web/index.html (the app's Help screen, works offline).
 - Writes web/help.html (a stand-alone help page, also bundled in the phone apps).
 - Embeds web/ftce-links.json (each test's official FTCE page links, from tools/ftce-links.py) into web/index.html.
+- Embeds the built-in FTCE content from content/*.md (competencies, study guides, practice questions) into web/index.html.
 
 Run from the repo root:  python3 tools/build-help.py
 The build workflows run it too, so editing docs/wiki on GitHub updates every version.
@@ -16,6 +17,170 @@ WEB = ROOT / "web"
 TOOLS = ROOT / "tools"
 BLOCK = re.compile(r'(<script type="application/json" id="helpData">)(.*?)(</script>)', re.S)
 LINKS = re.compile(r'(<script type="application/json" id="ftceLinks">)(.*?)(</script>)', re.S)
+PRELOAD = re.compile(r'(<script type="application/json" id="preload">)(.*?)(</script>)', re.S)
+CONTENT = ROOT / "content"
+
+
+def parse_content(path):
+    """content/<code>.md → competencies with study guides, practice questions, passages and essay prompts.
+
+    # 083 | Professional Education
+    ## 1 | Competency title (exact, as on the official worksheet) | percent
+    overview: …
+    * Skill in your own words
+      means: …   know: a; b; c   mistake: …
+    ### Questions
+    Q: stem (more lines allowed; [[text]] is shown underlined)
+    Dir: directions (optional)        Passage: id (reading)
+    A) choice   B) choice *   (a trailing * marks the answer)
+    Why: explanation   Trap: the trick | step; step   Level: 2 or 3
+    ## Passages   →   P: id | Title, paragraphs, /P
+    ## Essay prompts   →   - prompt
+    """
+    import hashlib
+    lines = path.read_text(encoding="utf-8").splitlines()
+    code = path.stem
+    comps, qs, passages, essays = [], [], {}, []
+    comp = q = skill = None
+    section = None
+    pid = None
+    pbuf = []
+
+    def finish_q():
+        nonlocal q
+        if not q:
+            return
+        if len(q["ch"]) < 2 or q["a"] < 0:
+            sys.exit(f"{path.name}: question without choices or answer: {q['q'][:60]}")
+        q["q"] = q["q"].strip()
+        q["id"] = "p" + code + "_" + hashlib.sha1((q["q"] + "|" + "|".join(q["ch"])).encode()).hexdigest()[:8]
+        qs.append(q)
+        q = None
+
+    for raw in lines + ["## END"]:
+        line = raw.rstrip()
+        t = line.strip()
+        if section == "passage" and pid:
+            if t == "/P":
+                passages[pid]["text"] = "\n\n".join(p for p in "\n".join(pbuf).split("\n\n") if p.strip()).strip()
+                pid, pbuf, section = None, [], "passages"
+            else:
+                pbuf.append(t)
+            continue
+        if t.startswith("# ") and not t.startswith("## "):
+            continue
+        if t.startswith("## "):
+            finish_q()
+            head = t[3:].strip()
+            m = re.match(r"(\d+)\s*\|\s*(.+?)\s*\|\s*(\d+)\s*$", head)
+            if m:
+                comp = next((c for c in comps if c["num"] == int(m.group(1))), None)
+                if not comp:
+                    comp = {"num": int(m.group(1)), "title": m.group(2), "w": int(m.group(3)), "skills": [], "guide": {"overview": "", "skills": []}}
+                    comps.append(comp)
+                section = "comp"
+            elif head.lower().startswith("passages"):
+                section = "passages"
+            elif head.lower().startswith("essay"):
+                section = "essays"
+            else:
+                section = None
+            continue
+        if t.startswith("### "):
+            finish_q()
+            section = "questions" if "question" in t.lower() else section
+            continue
+        if section == "passages":
+            m = re.match(r"P:\s*([\w-]+)\s*\|\s*(.+)", t)
+            if m:
+                pid = m.group(1)
+                passages[pid] = {"title": m.group(2).strip(), "text": ""}
+                section = "passage"
+            continue
+        if section == "essays":
+            if t.startswith("- "):
+                essays.append(t[2:].strip())
+            continue
+        if section == "comp" and comp:
+            if t.startswith("overview:"):
+                comp["guide"]["overview"] = t[9:].strip()
+            elif t.startswith("* "):
+                skill = {"skill": t[2:].strip(), "means": "", "know": [], "mistake": ""}
+                comp["skills"].append(skill["skill"])
+                comp["guide"]["skills"].append(skill)
+            elif skill and t.startswith("means:"):
+                skill["means"] = t[6:].strip()
+            elif skill and t.startswith("know:"):
+                skill["know"] = [k.strip() for k in t[5:].split(";") if k.strip()]
+            elif skill and t.startswith("mistake:"):
+                skill["mistake"] = t[8:].strip()
+            continue
+        if section == "questions" and comp:
+            m = re.match(r"([A-D])\)\s*(.+?)\s*$", t)
+            if t.startswith("Q:"):
+                finish_q()
+                q = {"cn": comp["num"], "q": t[2:].strip(), "ch": [], "a": -1}
+            elif q and m:
+                text = m.group(2)
+                if text.endswith(" *"):
+                    q["a"] = len(q["ch"])
+                    text = text[:-2].rstrip()
+                q["ch"].append(text)
+            elif q and t.startswith("Why:"):
+                q["aiExp"] = t[4:].strip()
+            elif q and t.startswith("Dir:"):
+                q["dir"] = t[4:].strip()
+            elif q and t.startswith("Passage:"):
+                q["pid"] = t[8:].strip()
+            elif q and t.startswith("Trap:"):
+                trap, _, how = t[5:].partition("|")
+                q["aiTrick"] = {"level": q.get("aiTrick", {}).get("level", 2), "trap": trap.strip(), "how": [h.strip() for h in how.split(";") if h.strip()]}
+            elif q and t.startswith("Level:"):
+                q.setdefault("aiTrick", {"trap": "", "how": []})["level"] = int(t[6:].strip())
+            elif q and t and not q["ch"]:
+                q["q"] += "\n" + t
+    import hashlib
+    slots = []
+    for k, x in enumerate(qs):
+        for p in filter(None, x.get("pid", "").split(",")):
+            if p.strip() not in passages:
+                sys.exit(f"{path.name}: unknown passage {p}")
+        if not slots:  # every 4 questions use each answer position once, in a scrambled order
+            slots = sorted(range(4), key=lambda i: hashlib.sha1(f"{code}-{k}-{i}".encode()).hexdigest())
+        shuffle_choices(x, slots.pop())
+    return code, {"comps": comps, "qs": qs, "passages": passages, "essays": essays}
+
+
+def shuffle_choices(q, target=None):
+    """Spread correct answers evenly across A–D. Numbers are put in increasing order; "No change is necessary" stays last."""
+    import hashlib
+    ch, right = q["ch"], q["ch"][q["a"]]
+    fixed = [c for c in ch if re.match(r"(no change|all of the above|none of the above|there is no error)", c, re.I)]
+    rest = [c for c in ch if c not in fixed]
+    if sum(1 for c in rest if re.match(r"(Immediately|Step)\b", c)) >= len(rest) - 1:
+        return  # choices that follow a sequence keep their order
+    def num(c):
+        m = re.fullmatch(r"[-−]?\$?[\d,]*\.?\d+\s*(%|[a-zA-Z ]{0,20})?", c.strip())
+        return float(re.sub(r"[^\d.\-]", "", c.replace("−", "-"))) if m and re.search(r"\d", c) else None
+    nums = [num(c) for c in rest]
+    if all(n is not None for n in nums) and len(set(nums)) == len(nums):
+        rest = [c for _, c in sorted(zip(nums, rest))]
+    else:
+        others = sorted((c for c in rest if c != right), key=lambda c: hashlib.sha1((q["id"] + c).encode()).hexdigest())
+        t = (target if target is not None else 0) % len(rest) if right in rest else None
+        rest = others[:t] + [right] + others[t:] if t is not None else others
+    q["ch"] = rest + fixed
+    q["a"] = q["ch"].index(right)
+
+
+def load_content():
+    import hashlib
+    exams = {}
+    for f in sorted(CONTENT.glob("*.md")):
+        code, data = parse_content(f)
+        exams[code] = data
+    blob = json.dumps(exams, sort_keys=True, ensure_ascii=False)
+    return {"v": hashlib.sha1(blob.encode()).hexdigest()[:10], "exams": exams}
 
 
 def plain(md: str) -> str:
@@ -72,6 +237,9 @@ def main():
     links = WEB / "ftce-links.json"
     if links.exists():
         page = embed(page, json.loads(links.read_text(encoding="utf-8")), LINKS)
+    pre = load_content() if CONTENT.exists() else {"v": "", "exams": {}}
+    page = embed(page, pre, PRELOAD)
+    print("Built-in content: " + ", ".join(f"{c} ({len(x['comps'])} competencies, {len(x['qs'])} questions)" for c, x in pre["exams"].items()))
     app.write_text(page, encoding="utf-8")
     tpl = (TOOLS / "help-template.html").read_text(encoding="utf-8")
     tpl = tpl.replace("/*HELP_RENDER*/", (TOOLS / "help-render.js").read_text(encoding="utf-8"))

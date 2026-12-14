@@ -9,7 +9,7 @@ Tap a competency to open its lesson. The buttons at the top jump to each part.
 ## Parts of a lesson
 
 - **What the exam tests:** the official skills for this competency. Each skill shows how many official sample questions and passages cover it. **How it is asked** shows the kinds of questions the official samples use, such as BEST / MOST / FIRST questions or definitions.
-- **Study guide:** an AI-written guide for each skill: what it means, what to know, and a common mistake. It is marked **AI**. See [AI help](AI-Help).
+- **Study guide:** a guide for each skill: what it means, what to know, and a common mistake. It is built in for every exam in the beta (written by AI and marked **AI**), so no AI key is needed. See [AI help](AI-Help).
 - **Tricky questions:** questions that are built to trip you up, with **what the trick is** and **how to figure it out**. Tap **Show the answer** when you're ready. **Practice the tricky ones** gives you a round of just those.
 - **Review:** short passages from the official material for this competency.
 - **Key terms:** flashcards for the important terms, when the material has them.

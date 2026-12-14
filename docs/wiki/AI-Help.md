@@ -2,7 +2,11 @@
 
 AI is optional. Everything AI writes is marked **AI** so you always know what is official, what is yours, and what was written by AI.
 
-## What AI does in FTCE Study
+## Built in, no key needed
+
+Every exam in the beta comes with an AI-written pack: study guides for every skill, FTCE-style practice questions with explanations, the tricks behind the tricky ones, reading passages and essay prompts. It was written in the style of the official FTCE sample questions, checked, and built into the app, so it works offline and needs no AI key. It is marked **AI** everywhere.
+
+## What AI can do with a key
 
 - **Study guides** for each skill in a competency (Learn).
 - **Tricky questions:** what the trick is and how to figure it out.

@@ -161,3 +161,14 @@ Browsers can't fetch FTCE pages for another site, so the web app's Library card 
    and the app says so).
 
 The FTCE helper bookmark is still there under "Other ways to load it".
+
+## Built-in content (content/*.md)
+
+One file per exam: `825`–`828` (General Knowledge), `083` (Professional Education), `061` (ESE K–12). Each has the
+official competency titles and percentages, skills summarized in our words, a study guide per skill, and original
+AI-written practice questions in the style of the official FTCE samples (with explanations, tricks for the tricky ones,
+reading passages and essay prompts). The format is documented at the top of `parse_content` in `tools/build-help.py`,
+which embeds it into `web/index.html`; correct answers are spread evenly across A–D at build time.
+The app applies a pack when an exam is first opened and again whenever the content changes; it never overwrites
+official pages the student loaded (official skill wording replaces the summarized skills). Everything from the pack is
+marked AI. Only these six exams are offered for now (`ON_EXAMS` in the app).

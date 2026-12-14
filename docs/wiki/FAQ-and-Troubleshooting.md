@@ -4,6 +4,10 @@
 
 No. FTCE Study is an independent study app. It is not made by or affiliated with the Florida Department of Education or the FTCE testing program. It studies from the official FTCE preparation pages that you load onto your own device, and marks that content **Official FTCE**.
 
+## Are the built-in questions official FTCE questions?
+
+No. The competency titles and percentages match the official FTCE competencies and skills, and the skills are summarized from them. The study guides, practice questions, passages and essay prompts are original, written by AI in the style of the official FTCE sample questions, and marked **AI**. To practice with the official sample questions too, add the official pages: see [Loading the official FTCE material](Loading-Official-FTCE-Material).
+
 ## Where is my progress saved?
 
 On your device, in the app (or in the browser for the web app). Nothing is uploaded.

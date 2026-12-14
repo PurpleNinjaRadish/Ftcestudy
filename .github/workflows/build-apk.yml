@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ["android/**", "web/**", "docs/wiki/**", "tools/**", "extension/**", ".github/workflows/build-apk.yml"]
+    paths: ["android/**", "web/**", "docs/wiki/**", "content/**", "tools/**", "extension/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch: {}
 jobs:
   build:

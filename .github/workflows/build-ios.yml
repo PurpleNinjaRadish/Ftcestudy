@@ -3,7 +3,7 @@ name: Build iOS (simulator compile check)
 on:
   push:
     branches: [main]
-    paths: ["ios/**", "web/**", "docs/wiki/**", "tools/**", ".github/workflows/build-ios.yml"]
+    paths: ["ios/**", "web/**", "docs/wiki/**", "content/**", "tools/**", ".github/workflows/build-ios.yml"]
   workflow_dispatch: {}
 jobs:
   build:

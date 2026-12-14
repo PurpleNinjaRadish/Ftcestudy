@@ -6,7 +6,7 @@ name: Publish web app (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'site/**', 'docs/wiki/**', 'tools/**', '.github/workflows/pages.yml']
+    paths: ['web/**', 'site/**', 'docs/wiki/**', 'content/**', 'tools/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
