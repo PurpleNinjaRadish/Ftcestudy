@@ -16,7 +16,7 @@ This step is **optional**: every exam in the beta already has a built-in pack. L
 
 ## iPhone, iPad and computer: download, then point the app to the files
 
-A website isn't allowed to download pages from another website for you, so you save the official pages yourself and the app reads them. It takes two steps, and the app shows both in the **Library** (and during setup).
+A website isn't allowed to download pages from another website for you, so you save the official pages yourself and the app reads them. It takes two steps. In the **Library** (or during setup), open **Add the official FTCE pages (optional)** on your exam's card to see them.
 
 **Step 1: Download the official pages**
 
