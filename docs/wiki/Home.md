@@ -10,7 +10,7 @@ For now the app covers the **General Knowledge Test** (Essay, English Language S
 
 - every competency with its official title and share of the test, and its skills summarized;
 - a study guide for every skill;
-- FTCE-style practice questions with explanations, and the tricky ones flagged with how to beat the trick (Reading includes original passages; the Essay test includes practice prompts).
+- FTCE-style practice questions with explanations, and the tricky ones flagged with how to beat the trick (Reading includes original passages; the Essay test includes practice prompts; Mathematics includes hints, step-by-step solutions and a [math toolkit](Math-Coach)).
 
 The guides and questions are written by AI in the style of the official FTCE sample questions and are always marked **AI**. You can add the official FTCE pages and your own files any time for even more practice. See [Adding your own material](Your-Own-Material).
 

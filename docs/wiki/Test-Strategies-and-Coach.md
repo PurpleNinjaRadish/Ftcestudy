@@ -23,6 +23,10 @@ With AI set up, the coach can also give advice written for that exact question (
 
 **Strategy drill** (on Practice) gives you a round focused on one strategy, such as eliminating wrong answers, predicting the answer before looking at the choices, reading for keywords, watching for absolute words, choosing the best answer, comparing similar choices, finding evidence, or working backward from the choices.
 
+## Math
+
+On GK Mathematics, the coach also names the **problem type** and what to use, and there are math strategies such as using the reference sheet, using the calculator one step at a time, and picking a number for x. See [Math coach](Math-Coach).
+
 ## Your trickiest question types
 
 After you've answered some questions, Home and **Me → Most-missed question types** show the kinds of questions you miss most and the strategies that fit them. **Find the common traps on this exam** (AI) explains the traps the exam tends to use.

@@ -34,13 +34,17 @@ def parse_content(path):
     Dir: directions (optional)        Passage: id (reading)
     A) choice   B) choice *   (a trailing * marks the answer)
     Why: explanation   Trap: the trick | step; step   Level: 2 or 3
+    Tool: id, id (math toolkit cards)   Hint: one per line, in order   Step: what to do | why
     ## Passages   →   P: id | Title, paragraphs, /P
     ## Essay prompts   →   - prompt
+    ## Toolkit   →   intro: …, then T: id | Name, key: value lines (comp, see, use, why, tip, sheet,
+                     calc, try, example, ans, step (repeat), check, trap), /T
     """
     import hashlib
     lines = path.read_text(encoding="utf-8").splitlines()
     code = path.stem
     comps, qs, passages, essays = [], [], {}, []
+    tools, tool, intro = [], None, ""
     comp = q = skill = None
     section = None
     pid = None
@@ -83,6 +87,8 @@ def parse_content(path):
                 section = "passages"
             elif head.lower().startswith("essay"):
                 section = "essays"
+            elif head.lower().startswith("toolkit"):
+                section = "tools"
             else:
                 section = None
             continue
@@ -96,6 +102,32 @@ def parse_content(path):
                 pid = m.group(1)
                 passages[pid] = {"title": m.group(2).strip(), "text": ""}
                 section = "passage"
+            continue
+        if section == "tools":
+            if t.startswith("intro:"):
+                intro = t[6:].strip()
+            elif t.startswith("T:"):
+                tid, _, name = t[2:].partition("|")
+                tool = {"id": tid.strip(), "n": name.strip(), "steps": []}
+                tools.append(tool)
+            elif t == "/T":
+                tool = None
+            elif tool and re.match(r"[a-z]+:", t):
+                k, _, v = t.partition(":")
+                v = v.strip()
+                if k == "step":
+                    a, _, w = v.partition("|")
+                    tool["steps"].append({"t": a.strip(), "w": w.strip()})
+                elif k == "comp":
+                    tool["comp"] = int(v)
+                elif k == "try":
+                    tool["try"] = [x.strip() for x in v.split(",") if x.strip()]
+                elif k == "sheet":
+                    tool["sheet"] = "" if v.lower() == "no" else re.sub(r"^yes:?\s*", "", v, flags=re.I) or "yes"
+                elif k in ("see", "use", "why", "tip", "calc", "example", "ans", "check", "trap"):
+                    tool[k] = v
+                else:
+                    sys.exit(f"{path.name}: unknown toolkit field {k}: in {tool['id']}")
             continue
         if section == "essays":
             if t.startswith("- "):
@@ -135,10 +167,30 @@ def parse_content(path):
             elif q and t.startswith("Trap:"):
                 trap, _, how = t[5:].partition("|")
                 q["aiTrick"] = {"level": q.get("aiTrick", {}).get("level", 2), "trap": trap.strip(), "how": [h.strip() for h in how.split(";") if h.strip()]}
+            elif q and t.startswith("Tool:"):
+                q["tools"] = [x.strip() for x in t[5:].split(",") if x.strip()]
+            elif q and t.startswith("Hint:"):
+                q.setdefault("hints", []).append(t[5:].strip())
+            elif q and t.startswith("Step:"):
+                a, _, w = t[5:].partition("|")
+                q.setdefault("steps", []).append({"t": a.strip(), "w": w.strip()})
             elif q and t.startswith("Level:"):
                 q.setdefault("aiTrick", {"trap": "", "how": []})["level"] = int(t[6:].strip())
             elif q and t and not q["ch"]:
                 q["q"] += "\n" + t
+    ids = {x["id"] for x in tools}
+    for x in qs:
+        for tid in x.get("tools", []):
+            if tid not in ids:
+                sys.exit(f"{path.name}: unknown tool {tid} in: {x['q'][:60]}")
+        if tools and not (x.get("tools") and x.get("steps")):
+            sys.exit(f"{path.name}: every question needs Tool: and Step: lines when the exam has a toolkit: {x['q'][:60]}")
+    for x in tools:
+        for k in ("comp", "see", "use", "why", "example", "ans"):
+            if k not in x:
+                sys.exit(f"{path.name}: toolkit card {x['id']} is missing {k}:")
+        if not x["steps"]:
+            sys.exit(f"{path.name}: toolkit card {x['id']} has no step: lines")
     import hashlib
     slots = []
     for k, x in enumerate(qs):
@@ -148,7 +200,11 @@ def parse_content(path):
         if not slots:  # every 4 questions use each answer position once, in a scrambled order
             slots = sorted(range(4), key=lambda i: hashlib.sha1(f"{code}-{k}-{i}".encode()).hexdigest())
         shuffle_choices(x, slots.pop())
-    return code, {"comps": comps, "qs": qs, "passages": passages, "essays": essays}
+    out = {"comps": comps, "qs": qs, "passages": passages, "essays": essays}
+    if tools:
+        out["tools"] = tools
+        out["toolIntro"] = intro
+    return code, out
 
 
 def shuffle_choices(q, target=None):

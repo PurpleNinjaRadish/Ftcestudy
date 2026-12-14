@@ -9,6 +9,7 @@
 - [Learn: competency lessons](Learn-Competencies)
 - [Practice and exam simulation](Practice-and-Exam-Simulation)
 - [Test strategies and the coach](Test-Strategies-and-Coach)
+- [Math coach (GK Mathematics)](Math-Coach)
 - [Your own material](Your-Own-Material)
 - [AI help](AI-Help)
 - [Read aloud](Read-Aloud)

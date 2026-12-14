@@ -19,7 +19,7 @@ The app ships with no FTCE content of its own. Official material is downloaded o
 | `ios/` | iPhone app (scheme **FTCEStudy**) |
 | `extension/` | Chrome extension for Doomscroll mode on a computer |
 
-**Beta exams, ready to study:** General Knowledge (Essay, English Language Skills, Reading, Mathematics), Professional Education (083) and Exceptional Student Education K–12 (061). Each comes with a built-in pack in [`content/`](content): official competency titles and percentages, skills in our words, a study guide for every skill, and AI-written FTCE-style practice (marked AI). Students can still add the official FTCE pages and their own files.
+**Beta exams, ready to study:** General Knowledge (Essay, English Language Skills, Reading, Mathematics), Professional Education (083) and Exceptional Student Education K–12 (061). Each comes with a built-in pack in [`content/`](content): official competency titles and percentages, skills in our words, a study guide for every skill, and AI-written FTCE-style practice (marked AI). Students can still add the official FTCE pages and their own files. GK Mathematics also has a **math coach**: hints, a step-by-step solution for every question, a toolkit of 34 problem types (when you see it, what to use, why it works) and a Math coach practice mode. See the [Math coach help page](docs/wiki/Math-Coach.md).
 
 **Get it:** **[purpleninjaradish.github.io/Ftcestudy](https://purpleninjaradish.github.io/Ftcestudy/)** links to every version: the web app (any browser; on iPhone, Safari → Share → **Add to Home Screen**), the Android app, StudyLock for parents, and the Chrome extension.
 

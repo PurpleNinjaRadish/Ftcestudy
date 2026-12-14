@@ -20,6 +20,7 @@ FTCE Study works best a little every day. You set a **daily goal** (15 minutes b
 | Speed round | 8 questions, beat the clock |
 | Strategy drill | Practice one test strategy |
 | Essay sprint | Plan, write and proofread (General Knowledge Essay) |
+| Math coach | Name the problem type, then solve it step by step (GK Mathematics). See [Math coach](Math-Coach) |
 
 **Extra games** are off until you turn them on in **Me → Settings → Extra practice games**:
 
