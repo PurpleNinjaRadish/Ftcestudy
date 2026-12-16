@@ -16,7 +16,6 @@ Keys stay in the script's properties, never in the apps or in this repo. Setup t
 3. **Don't turn on billing** for this project. Without billing it stays on the free tier, so it can never cost you money;
    if testers use up the free amount, the AI just says to try again later.
 
-This is separate from a Gemini app subscription (like Gemini Pro), which doesn't include API access.
 
 ## 2. Make a GitHub token that can only file issues (for reports; skip if you only want AI)
 
