@@ -94,7 +94,7 @@ struct ParentView: View {
                     assignmentSections
 
                     Section(header: Text("AI question writer"),
-                            footer: Text("Uses your own API key. Assignment text and photos go to the provider you pick to write the questions. A free Gemini key comes from Google AI Studio.")) {
+                            footer: Text("Uses your own API key. Assignment text and photos go to the provider you pick to write the questions. A free Gemini key comes from Google AI Studio." + (Flavor.family ? "" : " Optional in FTCE Study: without a key, the study app's AI uses the free beta AI (Google Gemini's free tier, a daily amount per phone). Google may review what is sent, so don't add files with personal information."))) {
                         Picker("Provider", selection: $provider) { ForEach(Ai.providers, id: \.id) { Text($0.label).tag($0.id) } }
                         SecureField(Prefs.aiKey.isEmpty ? "API key" : "Key saved. Paste a new one to replace it", text: $aiKey)
                         TextField("Model (blank = default)", text: $aiModel).autocorrectionDisabled().textInputAutocapitalization(.never)

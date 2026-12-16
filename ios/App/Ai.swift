@@ -53,13 +53,27 @@ enum Ai {
     /// Plain prompt -> text with the saved provider and key. Used by the Study Time page.
     static func complete(_ prompt: String) async throws -> String {
         let provider = Prefs.aiProvider, key = Prefs.aiKey
-        guard !key.isEmpty else { throw AiError(errorDescription: "Add an AI key under AI question writer in Settings first") }
+        if key.isEmpty { return try await freeBeta(prompt) }
         let model = Prefs.aiModel.isEmpty ? (defaultModel[provider] ?? "") : Prefs.aiModel
         switch provider {
         case "claude": return try await claude(key, model, prompt, nil)
         case "openai": return try await openai(key, model, prompt, nil, json: false)
         default: return try await gemini(key, model, prompt, nil, json: false)
         }
+    }
+
+    /// No key of their own: FTCE Study uses the free beta AI through the beta relay (tools/report-relay),
+    /// which asks Google Gemini with the developer's key, within daily limits.
+    /// StudyLock never does: it is used by children, and the Gemini API terms don't allow apps for people under 18.
+    private static func freeBeta(_ prompt: String) async throws -> String {
+        let notOn = "The free AI isn't switched on yet. You can add your own AI key under AI question writer in Settings."
+        guard !Flavor.family else { throw AiError(errorDescription: "Add an AI key under AI question writer in Settings first") }
+        let j: [String: Any]
+        do { j = try await Reporter.call(["action": "ai", "prompt": prompt, "device": Prefs.deviceId], timeout: 120) }
+        catch Reporter.SendError.noRelay { throw AiError(errorDescription: notOn) }
+        if j["ok"] as? Bool == true { return j["text"] as? String ?? "" }
+        if j["noAi"] as? Bool == true { throw AiError(errorDescription: notOn) }
+        throw AiError(errorDescription: (j["error"] as? String) ?? "The free AI didn't answer. Try again in a minute.")
     }
 
     private static func post(_ url: String, _ headers: [String: String], _ body: [String: Any]) async throws -> [String: Any] {

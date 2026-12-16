@@ -81,7 +81,7 @@ object Ai {
     /** Plain prompt -> text, with the parent's saved provider and key. Used by the Study Time page. */
     fun complete(store: Store, prompt: String): String {
         val key = store.aiKey
-        require(key.isNotBlank()) { "Add an AI key under AI question writer in Doomscroll settings first" }
+        if (key.isBlank()) return freeBeta(store, prompt)
         val provider = store.aiProvider
         val m = store.aiModel.ifBlank { DEFAULT_MODEL[provider] ?: "" }
         return when (provider) {
@@ -89,6 +89,20 @@ object Ai {
             "openai" -> openai(key, m, prompt, null, json = false)
             else -> gemini(key, m, prompt, null, json = false)
         }
+    }
+
+    /**
+     * No key of their own: FTCE Study uses the free beta AI through the beta relay (tools/report-relay),
+     * which asks Google Gemini with the developer's key, within daily limits.
+     * StudyLock never does: it is used by children, and the Gemini API terms don't allow apps for people under 18.
+     */
+    private fun freeBeta(store: Store, prompt: String): String {
+        require(!BuildConfig.FAMILY) { "Add an AI key under AI question writer in Doomscroll settings first" }
+        val r = Report.send(JSONObject().put("action", "ai").put("prompt", prompt).put("device", store.deviceId), readTimeoutMs = 120000)
+        if (r.optBoolean("ok")) return r.optString("text")
+        if (r.optBoolean("noRelay") || r.optBoolean("noAi"))
+            throw IllegalStateException("The free AI isn't switched on yet. You can add your own AI key under AI question writer in Doomscroll settings.")
+        throw IllegalStateException(r.optString("error").ifBlank { "The free AI didn't answer. Try again in a minute." })
     }
 
     private fun gemini(key: String, model: String, p: String, img: String?, json: Boolean = true): String {

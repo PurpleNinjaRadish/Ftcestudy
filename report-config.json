@@ -1,4 +1,4 @@
 {
   "relay": "",
-  "about": "Web app URL of the beta report relay (tools/report-relay). Empty = the apps open GitHub's issue form instead, which needs a GitHub account. The apps read this file each time someone sends a report, so changing it needs no new build."
+  "about": "Web app URL of the beta relay (tools/report-relay). It files in-app problem reports (when GITHUB_TOKEN is set) and runs the free beta AI for FTCE Study (when GEMINI_KEY is set). Empty = reports open GitHub's issue form instead, and AI needs the user's own key. The apps read this file each time, so changing it needs no new build."
 }

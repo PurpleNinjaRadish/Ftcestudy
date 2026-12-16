@@ -129,9 +129,9 @@ object Report {
      * Files a report through the relay. Call on a background thread.
      * Returns {ok, number, url}, {ok:false, noRelay:true} when the relay isn't set up, or {ok:false, error}.
      */
-    fun send(payload: JSONObject): JSONObject {
+    fun send(payload: JSONObject, readTimeoutMs: Int = 40000): JSONObject {
         val cfg = try { JSONObject(get("$CONFIG_URL?t=${System.currentTimeMillis()}")) }
-            catch (e: Exception) { return JSONObject().put("ok", false).put("error", "Could not reach the report service. Check your connection and try again.") }
+            catch (e: Exception) { return JSONObject().put("ok", false).put("error", "Could not reach the FTCE Study beta service. Check your connection and try again.") }
         val relay = cfg.optString("relay").trim()
         if (relay.isEmpty()) return JSONObject().put("ok", false).put("noRelay", true)
         val u = URL(relay)
@@ -140,7 +140,7 @@ object Report {
         // Apps Script answers a POST with a redirect to the result, which is then fetched with GET.
         var c = u.openConnection() as HttpURLConnection
         c.instanceFollowRedirects = false
-        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 20000; c.readTimeout = 40000
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 20000; c.readTimeout = readTimeoutMs
         c.setRequestProperty("Content-Type", "text/plain;charset=utf-8")
         c.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
         var code = c.responseCode
@@ -150,11 +150,11 @@ object Report {
             val next = URL(c.url, loc)
             if (next.protocol != "https") break
             c = next.openConnection() as HttpURLConnection
-            c.instanceFollowRedirects = false; c.connectTimeout = 20000; c.readTimeout = 40000
+            c.instanceFollowRedirects = false; c.connectTimeout = 20000; c.readTimeout = readTimeoutMs
             code = c.responseCode
         }
         val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        return try { JSONObject(text) } catch (e: Exception) { JSONObject().put("ok", false).put("error", "The report service answered $code. Try again, or post it on GitHub.") }
+        return try { JSONObject(text) } catch (e: Exception) { JSONObject().put("ok", false).put("error", "The FTCE Study beta service answered $code. Try again in a minute.") }
     }
 
     private fun get(url: String): String {

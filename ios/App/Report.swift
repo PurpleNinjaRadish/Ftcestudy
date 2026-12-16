@@ -101,29 +101,36 @@ enum Reporter {
         }
     }
 
-    /// Files a report through the relay. Returns the issue number and link.
-    static func send(_ payloadIn: [String: Any]) async throws -> (Int, String) {
+    /// Posts to the beta relay (reports, and the free beta AI) and returns its JSON answer.
+    /// Throws SendError.noRelay when the relay isn't set up in report-config.json.
+    static func call(_ payloadIn: [String: Any], timeout: TimeInterval = 40) async throws -> [String: Any] {
         var cfgReq = URLRequest(url: URL(string: configURL.absoluteString + "?t=\(Int(Date().timeIntervalSince1970))")!, timeoutInterval: 20)
         cfgReq.cachePolicy = .reloadIgnoringLocalCacheData
         guard let (cd, _) = try? await URLSession.shared.data(for: cfgReq),
               let cfg = try? JSONSerialization.jsonObject(with: cd) as? [String: Any] else {
-            throw SendError.failed("Could not reach the report service. Check your connection and try again.")
+            throw SendError.failed("Could not reach the FTCE Study beta service. Check your connection and try again.")
         }
         let relay = (cfg["relay"] as? String ?? "").trimmingCharacters(in: .whitespaces)
         if relay.isEmpty { throw SendError.noRelay }
         guard let u = URL(string: relay), u.scheme == "https", u.host == "script.google.com" else {
-            throw SendError.failed("The report address isn't a Google Apps Script web app.")
+            throw SendError.failed("The beta service address isn't a Google Apps Script web app.")
         }
         var payload = payloadIn
         payload["app"] = app; payload["platform"] = "ios"; payload["hp"] = ""
-        var req = URLRequest(url: u, timeoutInterval: 40)
+        var req = URLRequest(url: u, timeoutInterval: timeout)
         req.httpMethod = "POST"
         req.setValue("text/plain;charset=utf-8", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: payload)
         let (data, resp) = try await URLSession.shared.data(for: req)   // follows Apps Script's redirect to the result
         guard let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw SendError.failed("The report service answered \((resp as? HTTPURLResponse)?.statusCode ?? 0). Try again, or post it on GitHub.")
+            throw SendError.failed("The FTCE Study beta service answered \((resp as? HTTPURLResponse)?.statusCode ?? 0). Try again in a minute.")
         }
+        return j
+    }
+
+    /// Files a report through the relay. Returns the issue number and link.
+    static func send(_ payloadIn: [String: Any]) async throws -> (Int, String) {
+        let j = try await call(payloadIn)
         if j["ok"] as? Bool == true { return ((j["number"] as? Int) ?? 0, j["url"] as? String ?? "") }
         throw SendError.failed(j["error"] as? String ?? "The report did not go through.")
     }

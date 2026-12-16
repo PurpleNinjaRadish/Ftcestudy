@@ -340,6 +340,7 @@ class MainActivity : Activity() {
         val c = Ui.card(this)
         c.addView(Ui.text(this, "AI question writer", 20f, true))
         c.addView(Ui.text(this, "Uses your own API key. Assignment text and photos are sent to the provider you pick to write the questions; nothing else leaves the phone. A free Gemini key comes from Google AI Studio.", 14f, color = Ui.MUTE))
+        if (!BuildConfig.FAMILY) c.addView(Ui.text(this, "Optional in FTCE Study: without a key, the study app's AI uses the free beta AI (Google Gemini's free tier, a daily amount per phone). Google may review what is sent, so don't add files with personal information.", 14f, color = Ui.MUTE))
         val rg = RadioGroup(this)
         Ai.PROVIDERS.entries.forEachIndexed { i, (k, label) -> rg.addView(RadioButton(this).apply { text = label; setTextColor(Ui.INK); id = 400 + i; tag = k }) }
         rg.check(400 + Ai.PROVIDERS.keys.indexOf(store.aiProvider).coerceAtLeast(0))

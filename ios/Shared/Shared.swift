@@ -58,6 +58,13 @@ enum Prefs {
     static var aiProvider: String { get { d.string(forKey: "aiProvider") ?? "gemini" } set { d.set(newValue, forKey: "aiProvider") } }
     static var aiKey: String { get { d.string(forKey: "aiKey") ?? "" } set { d.set(newValue, forKey: "aiKey") } }
     static var aiModel: String { get { d.string(forKey: "aiModel") ?? "" } set { d.set(newValue, forKey: "aiModel") } }
+    /// A random id for this install, used only to count the free beta AI's daily amount per device.
+    static var deviceId: String {
+        if let v = d.string(forKey: "deviceId") { return v }
+        let v = UUID().uuidString
+        d.set(v, forKey: "deviceId")
+        return v
+    }
     static var grade: String { get { d.string(forKey: "grade") ?? (Flavor.family ? "5" : "FTCE") } set { d.set(newValue, forKey: "grade") } }
 
     // State

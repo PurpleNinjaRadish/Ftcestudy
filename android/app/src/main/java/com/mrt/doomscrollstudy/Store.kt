@@ -106,6 +106,10 @@ class Store(ctx: Context) {
     var aiKey: String
         get() = p.getString("aiKey", "") ?: ""
         set(v) = p.edit().putString("aiKey", v).apply()
+
+    /** A random id for this install, used only to count the free beta AI's daily amount per device. */
+    val deviceId: String
+        get() = p.getString("deviceId", null) ?: java.util.UUID.randomUUID().toString().also { p.edit().putString("deviceId", it).apply() }
     var aiModel: String
         get() = p.getString("aiModel", "") ?: ""
         set(v) = p.edit().putString("aiModel", v).apply()
