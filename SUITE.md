@@ -162,6 +162,16 @@ Browsers can't fetch FTCE pages for another site, so the web app's Library card 
 
 The FTCE helper bookmark is still there under "Other ways to load it".
 
+## RBT Study (testing; to be rolled into FTCE Study later)
+
+RBT support lives in the same shared code, so nothing has to be merged later:
+
+- **Content:** `content/RBT.md`, a built-in pack for the BACB RBT exam: the 6 domains of the RBT Test Content Outline (3rd ed.) with their weights, every task (A.1–F.10) summarized in our own words, a study guide per task and AI-written practice questions. Nothing in it is copied from the BACB documents or from any course.
+- **RBT Study app (Android):** the `rbt` flavor, app id `com.mrt.rbtstudy`, installs next to FTCE Study. Study Time shows only the RBT exam. Every push to `main` publishes **RBT-Study.apk** to the `rbt-test` pre-release. Locally: `gradle assembleRbtDebug`.
+- **Hidden in FTCE Study:** type **RBT** in the exam search and tap **Turn on RBT** (saved on that device; tap **Hide RBT again** to undo). On the web, add `?app=rbt` to the address to open RBT-only mode.
+- **40-hour course:** the RBT card links to Autism Partnership Foundation's free 40-hour course. In the Android apps it opens the **course browser** (`CourseActivity`): the student signs in with their own APF account; pages stay on APF's site, with a phone-fit layout (or the desktop site, zoomed to fit), full-screen landscape video, text size, rotation lock, the screen kept on, and reopening where they left off. APF keeps tracking hours and issuing the certificate. Only `autismpartnershipfoundation.org` pages can be opened from the study app. The card also has a personal checklist of the BACB's 2026 40-hour curriculum sections.
+- **To roll it in:** add `'RBT'` to `ON_EXAMS` in `web/index.html` (and drop the `rbt` flavor if you no longer want a separate app).
+
 ## Built-in content (content/*.md)
 
 One file per exam: `825`–`828` (General Knowledge), `083` (Professional Education), `061` (ESE K–12). Each has the

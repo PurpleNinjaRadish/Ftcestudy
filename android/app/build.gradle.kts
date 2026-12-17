@@ -25,6 +25,14 @@ android {
             resValue("string", "app_name", "FTCE Study")
             buildConfigField("boolean", "FAMILY", "false")
         }
+        // RBT Study: test app for the RBT exam and the APF 40-hour course. Same code; Study Time shows only RBT.
+        // In FTCE Study, RBT stays hidden until it is turned on (type RBT in the exam search).
+        create("rbt") {
+            dimension = "product"
+            applicationId = "com.mrt.rbtstudy"
+            resValue("string", "app_name", "RBT Study")
+            buildConfigField("boolean", "FAMILY", "false")
+        }
         create("family") {
             dimension = "product"
             applicationId = "com.mrt.studylock"

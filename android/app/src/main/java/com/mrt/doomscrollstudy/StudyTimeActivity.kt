@@ -66,6 +66,19 @@ class StudyTimeActivity : Activity() {
         @JavascriptInterface
         fun doomscrollOn(): Boolean = store.blockerOn
 
+        /** Which app this is: "ftce", "family" or "rbt" (the RBT Study test app). */
+        @JavascriptInterface
+        fun flavor(): String = BuildConfig.FLAVOR
+
+        /** Opens the APF 40-hour course in the course browser (CourseActivity). Only APF course pages. */
+        @JavascriptInterface
+        fun openCourse(url: String) {
+            runOnUiThread {
+                startActivity(Intent(this@StudyTimeActivity, CourseActivity::class.java)
+                    .putExtra(CourseActivity.EXTRA_URL, if (CourseActivity.isCourseUrl(url)) url else CourseActivity.DEFAULT_URL))
+            }
+        }
+
         @JavascriptInterface
         fun openDoomscroll() { runOnUiThread { startActivity(Intent(this@StudyTimeActivity, MainActivity::class.java)) } }
 

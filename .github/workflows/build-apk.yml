@@ -40,12 +40,21 @@ jobs:
         working-directory: android
         run: |
           TASK="assemble$(echo ${FLAVOR:0:1} | tr a-z A-Z)${FLAVOR:1}Debug"
-          gradle "$TASK" --no-daemon
+          # Ftcestudy also builds RBT Study, the RBT test app (same code, rbt flavor).
+          if [ "$FLAVOR" = "ftce" ]; then TASK="$TASK assembleRbtDebug"; fi
+          gradle $TASK --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APP }}-apk
           path: android/app/build/outputs/apk/${{ env.FLAVOR }}/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        if: contains(github.repository, 'ftcestudy')
+        with:
+          name: RBT-Study-apk
+          path: android/app/build/outputs/apk/rbt/debug/*.apk
+      # Only main publishes downloads, so test builds of other branches never replace the beta app.
       - name: Publish the APK as a direct download (release "latest")
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -54,8 +63,18 @@ jobs:
             gh release create latest -R "$GITHUB_REPOSITORY" --target main --title "$APP (latest build)" \
               --notes "Built automatically from main. On your Android phone, download $APP.apk and open it to install."
           gh release upload latest "$APP.apk" --clobber -R "$GITHUB_REPOSITORY"
+      - name: Publish RBT Study (test app) as its own pre-release download
+        if: github.ref == 'refs/heads/main' && contains(github.repository, 'ftcestudy')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/rbt/debug/*.apk RBT-Study.apk
+          gh release view rbt-test -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create rbt-test -R "$GITHUB_REPOSITORY" --target main --prerelease --title "RBT Study (test app)" \
+              --notes "Test app for the RBT exam and the Autism Partnership Foundation 40-hour course. Built automatically from main."
+          gh release upload rbt-test RBT-Study.apk --clobber -R "$GITHUB_REPOSITORY"
       - name: Publish the Chrome extension as a download (FTCE Study repo)
-        if: contains(github.repository, 'ftcestudy')
+        if: github.ref == 'refs/heads/main' && contains(github.repository, 'ftcestudy')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

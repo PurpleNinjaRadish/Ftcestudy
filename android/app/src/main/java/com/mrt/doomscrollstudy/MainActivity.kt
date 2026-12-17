@@ -63,12 +63,12 @@ class MainActivity : Activity() {
         val col = page()
         col.addView(Ui.text(this, if (family) "StudyLock" else "Doomscroll mode", 28f, true))
         col.addView(Ui.text(this, if (family) "Social apps stay locked until screen time is earned by practicing what's assigned."
-            else "Practice breaks inside your feeds, using the questions from the FTCE exam you're studying. The AI key below also powers AI help in FTCE Study.", 15f, color = Ui.MUTE))
+            else "Practice breaks inside your feeds, using the questions from the exam you're studying. The AI key below also powers AI help in ${Report.APP_NAME}.", 15f, color = Ui.MUTE))
         col.addView(Ui.button(this, if (family) "How to use StudyLock" else "How Doomscroll mode works") {
             startActivity(Intent(this, HelpActivity::class.java).putExtra("page", if (family) "StudyLock-for-Parents" else "Doomscroll-Mode"))
         }, Ui.lp(this, 10))
         if (!family) {
-            col.addView(Ui.button(this, "Back to FTCE Study", true) { startActivity(Intent(this, StudyTimeActivity::class.java)) }, Ui.lp(this, 12))
+            col.addView(Ui.button(this, "Back to ${Report.APP_NAME}", true) { startActivity(Intent(this, StudyTimeActivity::class.java)) }, Ui.lp(this, 12))
             val dc = Ui.card(this)
             val sw = CheckBox(this).apply {
                 text = "Doomscroll mode"; textSize = 18f; setTextColor(Ui.INK); isChecked = store.blockerOn
@@ -340,7 +340,7 @@ class MainActivity : Activity() {
         val c = Ui.card(this)
         c.addView(Ui.text(this, "AI question writer", 20f, true))
         c.addView(Ui.text(this, "Uses your own API key. Assignment text and photos are sent to the provider you pick to write the questions; nothing else leaves the phone. A free Gemini key comes from Google AI Studio.", 14f, color = Ui.MUTE))
-        if (!BuildConfig.FAMILY) c.addView(Ui.text(this, "Optional in FTCE Study: without a key, the study app's AI uses the free beta AI (Google Gemini's free tier, a daily amount per phone). Google may review what is sent, so don't add files with personal information.", 14f, color = Ui.MUTE))
+        if (!BuildConfig.FAMILY) c.addView(Ui.text(this, "Optional in ${Report.APP_NAME}: without a key, the study app's AI uses the free beta AI (Google Gemini's free tier, a daily amount per phone). Google may review what is sent, so don't add files with personal information.", 14f, color = Ui.MUTE))
         val rg = RadioGroup(this)
         Ai.PROVIDERS.entries.forEachIndexed { i, (k, label) -> rg.addView(RadioButton(this).apply { text = label; setTextColor(Ui.INK); id = 400 + i; tag = k }) }
         rg.check(400 + Ai.PROVIDERS.keys.indexOf(store.aiProvider).coerceAtLeast(0))

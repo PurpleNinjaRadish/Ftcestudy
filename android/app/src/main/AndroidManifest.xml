@@ -10,6 +10,8 @@
         <activity android:name=".MainActivity" android:exported="true" />
         <activity android:name=".HelpActivity" android:exported="false" android:configChanges="orientation|screenSize" />
         <activity android:name=".ReportActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".CourseActivity" android:exported="false" android:hardwareAccelerated="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
         <activity android:name=".StudyTimeActivity" android:exported="false" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden" />
         <service
             android:name=".BlockerService"

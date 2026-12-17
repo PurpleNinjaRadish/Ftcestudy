@@ -26,8 +26,8 @@ import java.util.Locale
 object Report {
     const val CONFIG_URL = "https://raw.githubusercontent.com/PurpleNinjaRadish/Ftcestudy/main/report-config.json"
     val REPO get() = if (BuildConfig.FAMILY) "PurpleNinjaRadish/Doomscroll" else "PurpleNinjaRadish/Ftcestudy"
-    val APP get() = if (BuildConfig.FAMILY) "studylock" else "ftce"
-    val APP_NAME get() = if (BuildConfig.FAMILY) "StudyLock" else "FTCE Study"
+    val APP get() = if (BuildConfig.FAMILY) "studylock" else if (BuildConfig.FLAVOR == "rbt") "rbt" else "ftce"
+    val APP_NAME get() = if (BuildConfig.FAMILY) "StudyLock" else if (BuildConfig.FLAVOR == "rbt") "RBT Study" else "FTCE Study"
     val KINDS = listOf(
         "bug" to "Something isn't working",
         "question" to "A question or answer is wrong",
