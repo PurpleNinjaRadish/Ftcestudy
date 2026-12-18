@@ -64,14 +64,14 @@ jobs:
               --notes "Built automatically from main. On your Android phone, download $APP.apk and open it to install."
           gh release upload latest "$APP.apk" --clobber -R "$GITHUB_REPOSITORY"
       - name: Publish RBT Study (test app) as its own pre-release download
-        if: github.ref == 'refs/heads/main' && contains(github.repository, 'ftcestudy')
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/rbt-offshoot') && contains(github.repository, 'ftcestudy')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/rbt/debug/*.apk RBT-Study.apk
           gh release view rbt-test -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create rbt-test -R "$GITHUB_REPOSITORY" --target main --prerelease --title "RBT Study (test app)" \
-              --notes "Test app for the RBT exam and the Autism Partnership Foundation 40-hour course. Built automatically from main."
+            gh release create rbt-test -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "RBT Study (test app)" \
+              --notes "Test app for the RBT exam and the Autism Partnership Foundation 40-hour course. Built automatically from main and the rbt-offshoot branch."
           gh release upload rbt-test RBT-Study.apk --clobber -R "$GITHUB_REPOSITORY"
       - name: Publish the Chrome extension as a download (FTCE Study repo)
         if: github.ref == 'refs/heads/main' && contains(github.repository, 'ftcestudy')
