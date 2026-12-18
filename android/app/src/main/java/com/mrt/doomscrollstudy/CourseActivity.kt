@@ -56,6 +56,7 @@ class CourseActivity : Activity() {
     private lateinit var rotateBtn: TextView
     private lateinit var adsBtn: TextView
     private lateinit var lockBtn: TextView
+    private lateinit var quizBtn: TextView
     private lateinit var overlay: LinearLayout
     private var videoMode = false
     @Volatile private var blockAds = true
@@ -86,7 +87,7 @@ class CourseActivity : Activity() {
             "aditude.io", "ex.co", "channelexco.com", "ingage.tech", "vidazoo.com", "kueezrtb.com",
             "minutemedia-prebid.com", "streamrail.com", "yellowblue.io", "a-mo.net", "cootlogix.com",
             "onetag-sys.com", "1rx.io", "smilewanted.com", "cpmstar.com", "liadm.com", "ttdcdn.org",
-            "amspbs.com", "script.ac", "clean.gg", "chukulukuku.com",
+            "amspbs.com", "script.ac", "clean.gg", "chukulukuku.com", "2mdn.net", "quantserve.com",
         )
         fun isAdHost(host: String?): Boolean {
             var h = (host ?: return false).lowercase()
@@ -104,7 +105,8 @@ class CourseActivity : Activity() {
   var s=document.createElement('style');s.id='rbt-ads';s.textContent=[
    'ins.adsbygoogle','.adsbygoogle','[id^="google_ads"]','[id^="div-gpt-ad"]','[id*="taboola"]','[class*="taboola"]',
    '[id*="outbrain"]','[class*="OUTBRAIN"]','iframe[src*="doubleclick"]','iframe[src*="googlesyndication"]',
-   'iframe[src*="amazon-adsystem"]','[aria-label="Advertisement"]','[data-ad-slot]','[data-google-query-id]'
+   'iframe[src*="amazon-adsystem"]','[aria-label="Advertisement"]','[data-ad-slot]','[data-google-query-id]',
+   '.pbs__player','[id^="exp_"].pbs__player'
   ].join(',')+'{display:none!important}';
   (document.head||document.documentElement).appendChild(s);
 })();"""
@@ -154,7 +156,9 @@ window.rbtScore=function(v){var r=v.getBoundingClientRect(),s=0,src=(v.currentSr
   if(/file-uploads|kajabi|\.mp4|m3u8|hls|wistia/i.test(src))s+=300;
   if(!v.paused)s+=100; if(!v.muted&&v.volume>0)s+=100; if(v.currentTime>0)s+=50;
   return s+Math.min(r.width*r.height/1e4,100)};
-window.rbtMain=function(){var vs=[].slice.call(document.querySelectorAll('video'));vs.sort(function(a,b){return rbtScore(b)-rbtScore(a)});return vs[0]||null};
+window.rbtMain=function(){var vs=[].slice.call(document.querySelectorAll('video')).filter(function(v){
+    return !rbtAdBox(v)&&!v.closest('.pbs__player')&&!/2mdn\.net|doubleclick|googlesyndication|ex\.co/i.test(v.currentSrc||v.src||'')});
+  vs.sort(function(a,b){return rbtScore(b)-rbtScore(a)});return vs[0]||null};
 window.rbtFsBtn=function(v){for(var a=v&&v.parentElement;a&&a!==document.body;a=a.parentElement){
   var b=a.querySelector('button[aria-label="Fullscreen"],button[aria-label*="ull screen"],button[aria-label*="ullscreen"],button[class*="fullscreen"]');if(b)return b}return null};
 window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.parentElement;a&&a!==document.body;a=a.parentElement){if(a.contains(b))return a}return v};
@@ -166,7 +170,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
 (function(){
   function sweep(){
     var main=rbtMain();
-    document.querySelectorAll('[role="application"][aria-label="Video Player"]').forEach(function(el){
+    document.querySelectorAll('[role="application"][aria-label="Video Player"],.pbs__player').forEach(function(el){
       if(main&&el.contains(main))return;
       var top=el;while(top.parentElement&&top.parentElement!==document.body)top=top.parentElement;
       top.setAttribute('data-rbt-hidden','player');top.style.setProperty('display','none','important');
@@ -183,6 +187,26 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
   sweep();
   if(!window.rbtWatch){window.rbtWatch=new MutationObserver(function(){clearTimeout(window.rbtT);window.rbtT=setTimeout(sweep,300)});
     window.rbtWatch.observe(document.documentElement,{childList:true,subtree:true})}
+})();"""
+
+    /** On a quiz lesson, presses the quiz's own "Start now" button once, so the quiz opens by itself.
+     *  It never answers or submits anything; the quiz itself is still done by the student. */
+    private val QUIZ_START_JS = """
+(function(){
+  if(window.rbtQuizDone===location.pathname)return 'done';
+  function go(){
+    if(window.rbtQuizDone===location.pathname)return true;
+    var bs=[].slice.call(document.querySelectorAll('button,a[role=button],input[type=submit]'));
+    var b=bs.find(function(x){var t=(x.innerText||x.value||'').trim().toLowerCase();var r=x.getBoundingClientRect();
+      return (t==='start now'||t==='start quiz'||t==='begin quiz'||t==='start assessment')&&r.width>0&&r.height>0&&!x.disabled});
+    if(!b)return false;
+    var box=b.closest('section,article,div');var near=(box&&box.parentElement?box.parentElement.innerText:'').toLowerCase();
+    if(near.indexOf('quiz')<0&&near.indexOf('question')<0&&near.indexOf('assessment')<0)return false;
+    window.rbtQuizDone=location.pathname;b.click();return true;
+  }
+  if(go())return 'started';
+  var n=0,t=setInterval(function(){if(go()||++n>20)clearInterval(t)},500);
+  return 'waiting';
 })();"""
 
     /** Finds the lesson player's own Fullscreen button, so a real tap can put the player in full screen. */
@@ -271,9 +295,9 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
         web.evaluateJavascript(DIAG_JS) { raw ->
             val page = try { org.json.JSONTokener(raw).nextValue() as String } catch (_: Exception) { raw ?: "" }
             val txt = buildString {
-                appendLine("RBT Study course check")
+                appendLine("RBT Study course check (build ${BuildConfig.BUILD})")
                 appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}")
-                appendLine("phoneFit=$phoneMode blockAds=$blockAds lockAudio=${prefs.getBoolean("lockAudio", true)} pipSupported=${canPip()}")
+                appendLine("phoneFit=$phoneMode blockAds=$blockAds autoQuiz=${prefs.getBoolean("autoQuiz", true)} lockAudio=${prefs.getBoolean("lockAudio", true)} pipSupported=${canPip()}")
                 appendLine("videoMode=$videoMode playerFullScreen=${fullView != null} inPip=$inPip")
                 appendLine("blocked: " + (if (blocked.isEmpty()) "none" else blocked.entries.sortedByDescending { it.value }.joinToString { "${it.key}×${it.value}" }))
                 appendLine("pop-out steps:"); popLog.forEach { appendLine("  $it") }
@@ -466,6 +490,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
                 progress.visibility = View.GONE
                 if (phoneMode) view.evaluateJavascript(FIT_JS, null)
                 if (blockAds) { view.evaluateJavascript(AD_CSS_JS, null); view.evaluateJavascript(HIDE_EXTRA_PLAYERS_JS, null) }
+                if (prefs.getBoolean("autoQuiz", true) && isCourseUrl(url)) view.evaluateJavascript(QUIZ_START_JS) { r -> plog("quiz $r") }
                 if (isCourseUrl(url)) prefs.edit().putString("last", url).apply()
                 CookieManager.getInstance().flush()
             }
@@ -556,6 +581,9 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
         adsBtn = tb("", "Turn ad blocking on or off") {
             blockAds = !blockAds; prefs.edit().putBoolean("blockAds", blockAds).apply(); updateLabels(); web.reload()
         }
+        quizBtn = tb("", "Open quizzes by themselves when a quiz lesson loads") {
+            prefs.edit().putBoolean("autoQuiz", !prefs.getBoolean("autoQuiz", true)).apply(); updateLabels()
+        }
         lockBtn = tb("", "Keep the audio playing when the phone locks") {
             prefs.edit().putBoolean("lockAudio", !prefs.getBoolean("lockAudio", true)).apply(); updateLabels()
         }
@@ -568,6 +596,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
             tb("⛶ Video", "Show only the video, full screen") { enterVideoMode() },
             tb("⧉ Pop out", "Full-screen video, then pop it out into a small window") { popOut() },
             adsBtn,
+            quizBtn,
             lockBtn,
             tb("🩺 Check page", "Make a report of what this page is doing, to send for fixing") { checkPage() },
             modeBtn,
@@ -593,6 +622,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
         modeBtn.text = if (phoneMode) "📱 Phone fit" else "🖥 Desktop"
         rotateBtn.text = if (prefs.getBoolean("landscape", false)) "⟲ Landscape" else "⟲ Auto"
         adsBtn.text = if (blockAds) "🛡 Ads blocked" else "🛡 Ads allowed"
+        quizBtn.text = if (prefs.getBoolean("autoQuiz", true)) "📝 Quiz auto-start" else "📝 Quiz: tap to start"
         lockBtn.text = if (prefs.getBoolean("lockAudio", true)) "🔒 Audio on lock" else "🔒 Pause on lock"
     }
 
