@@ -136,17 +136,71 @@ class CourseActivity : Activity() {
 
     private val phoneMode get() = prefs.getBoolean("phone", true)
 
-    /** Finds the biggest video on the page (a <video>, or a player iframe) and makes it fill the window.
-     *  A player inside another site's iframe can't be reached by script, but its frame can be resized. */
-    private val VIDEO_FILL_JS = """
+    /** Shared page helpers. rbtMain() picks the lesson video, not other players on the page: the APF page also
+     *  carries a separate floating "Video Player" (Previous / Play / Next / Keep Watching / Close), which the first
+     *  version of pop-out picked by mistake because it only looked for the biggest video. */
+    private val HELPERS_JS = """
+window.rbtAdBox=function(el){return el&&el.closest('[role="application"][aria-label="Video Player"]')};
+window.rbtFixed=function(el){for(var a=el;a&&a!==document.body&&a!==document.documentElement;a=a.parentElement){var p=getComputedStyle(a).position;if(p==='fixed'||p==='sticky')return true}return false};
+window.rbtLabel=function(el){var a=el.closest('[aria-label*="file-uploads"],[aria-label*=".mp4"]');return a?a.getAttribute('aria-label'):''};
+window.rbtScore=function(v){var r=v.getBoundingClientRect(),s=0,src=(v.currentSrc||v.src||'')+' '+rbtLabel(v);
+  if(rbtAdBox(v))s-=1000; if(rbtFixed(v))s-=200;
+  if(/file-uploads|kajabi|\.mp4|m3u8|hls|wistia/i.test(src))s+=300;
+  if(!v.paused)s+=100; if(!v.muted&&v.volume>0)s+=100; if(v.currentTime>0)s+=50;
+  return s+Math.min(r.width*r.height/1e4,100)};
+window.rbtMain=function(){var vs=[].slice.call(document.querySelectorAll('video'));vs.sort(function(a,b){return rbtScore(b)-rbtScore(a)});return vs[0]||null};
+window.rbtFsBtn=function(v){for(var a=v&&v.parentElement;a&&a!==document.body;a=a.parentElement){
+  var b=a.querySelector('button[aria-label="Fullscreen"],button[aria-label*="ull screen"],button[aria-label*="ullscreen"],button[class*="fullscreen"]');if(b)return b}return null};
+window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.parentElement;a&&a!==document.body;a=a.parentElement){if(a.contains(b))return a}return v};
+"""
+
+    /** Hides other floating video players and full-width pop-ups that cover the page, but never the lesson player.
+     *  Kept up by a watcher because ad scripts add them again later. Only with ad blocking on. */
+    private val HIDE_EXTRA_PLAYERS_JS = HELPERS_JS + """
 (function(){
-  var best=null,area=0;
-  document.querySelectorAll('video,iframe,embed').forEach(function(el){
-    var r=el.getBoundingClientRect(),a=r.width*r.height;
-    var src=(el.currentSrc||el.src||'')+'';
-    var isPlayer=el.tagName==='VIDEO'||/vimeo|youtube|wistia|player|video|kaltura|jwplayer|brightcove|loom/i.test(src);
-    if(isPlayer&&a>area){area=a;best=el}
-  });
+  function sweep(){
+    var main=rbtMain();
+    document.querySelectorAll('[role="application"][aria-label="Video Player"]').forEach(function(el){
+      if(main&&el.contains(main))return;
+      var top=el;while(top.parentElement&&top.parentElement!==document.body)top=top.parentElement;
+      top.setAttribute('data-rbt-hidden','player');top.style.setProperty('display','none','important');
+    });
+    document.querySelectorAll('video,iframe').forEach(function(el){
+      if(main&&(el===main||el.contains(main)))return;
+      if(!rbtFixed(el))return;
+      if(/autismpartnershipfoundation|kajabi/i.test(el.src||''))return;
+      var top=el;while(top.parentElement&&top.parentElement!==document.body&&getComputedStyle(top.parentElement).position!=='static')top=top.parentElement;
+      if(main&&top.contains(main))return;
+      top.setAttribute('data-rbt-hidden','floating');top.style.setProperty('display','none','important');
+    });
+  }
+  sweep();
+  if(!window.rbtWatch){window.rbtWatch=new MutationObserver(function(){clearTimeout(window.rbtT);window.rbtT=setTimeout(sweep,300)});
+    window.rbtWatch.observe(document.documentElement,{childList:true,subtree:true})}
+})();"""
+
+    /** Finds the lesson player's own Fullscreen button, so a real tap can put the player in full screen. */
+    private val FS_TARGET_JS = HELPERS_JS + """
+(function(){
+  var v=rbtMain();if(!v)return JSON.stringify({ok:false,why:'no video'});
+  v.scrollIntoView({block:'center'});
+  var b=rbtFsBtn(v),out={ok:true,iw:window.innerWidth};
+  if(b){var r=b.getBoundingClientRect(),cs=getComputedStyle(b);
+    out.btn=(r.width>4&&r.height>4&&cs.visibility!=='hidden'&&cs.display!=='none'&&cs.pointerEvents!=='none')?{x:r.left+r.width/2,y:r.top+r.height/2}:null}
+  var h=document.querySelector('h1');
+  if(h){var hr=h.getBoundingClientRect();if(hr.height>0&&hr.top>=0&&hr.top<innerHeight)out.safe={x:hr.left+8,y:hr.top+hr.height/2}}
+  return JSON.stringify(out);
+})();"""
+
+    /** After a real tap, the page may enter full screen itself. Used when the button couldn't be tapped. */
+    private val FS_REQUEST_JS = HELPERS_JS + """
+(function(){var v=rbtMain();if(!v)return 'none';var box=rbtPlayerBox(v);
+  try{var p=(box.requestFullscreen||box.webkitRequestFullscreen).call(box);if(p&&p.catch)p.catch(function(){});return 'asked'}catch(e){return 'error '+e}})();"""
+
+    /** Last resort: the lesson video fills the window by style, and everything else is hidden. */
+    private val VIDEO_FILL_JS = HELPERS_JS + """
+(function(){
+  var best=rbtMain();
   if(!best)return 'none';
   var s=document.getElementById('rbt-pip');
   if(!s){s=document.createElement('style');s.id='rbt-pip';(document.head||document.documentElement).appendChild(s)}
@@ -179,10 +233,114 @@ class CourseActivity : Activity() {
 
     private fun refreshPipParams() { if (canPip()) pipParams()?.let { try { setPictureInPictureParams(it) } catch (_: Exception) {} } }
 
-    /** Video fills the whole screen; the rest of the page (ads included) is hidden. */
+    private val popLog = ArrayList<String>()
+    private val blocked = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** What the page is doing, for fixing pop-out and pop-ups. Holds no passwords, cookies or personal details:
+     *  only page structure (players, floating boxes, which sites load scripts) and the app's own settings. */
+    private val DIAG_JS = HELPERS_JS + """
+(function(){
+  function host(u){try{return new URL(u,location.href).host}catch(e){return ''}}
+  function sz(el){var r=el.getBoundingClientRect();return Math.round(r.width)+'x'+Math.round(r.height)+'@'+Math.round(r.left)+','+Math.round(r.top)}
+  function desc(el){var c=(el.className&&el.className.baseVal!==undefined)?el.className.baseVal:(el.className||'');
+    return el.tagName.toLowerCase()+(el.id?'#'+el.id:'')+(c?'.'+String(c).trim().split(/\s+/).slice(0,3).join('.'):'')+
+     (el.getAttribute('role')?' role='+el.getAttribute('role'):'')+(el.getAttribute('aria-label')?' label='+el.getAttribute('aria-label').slice(0,60):'')}
+  var main=rbtMain(),out={path:location.pathname,view:innerWidth+'x'+innerHeight+' dpr'+devicePixelRatio,fullscreenEl:document.fullscreenElement?desc(document.fullscreenElement):null};
+  out.videos=[].slice.call(document.querySelectorAll('video')).map(function(v){return {main:v===main,score:Math.round(rbtScore(v)),box:sz(v),
+    src:host(v.currentSrc||v.src)+' '+(v.currentSrc||v.src||'').slice(0,40),label:rbtLabel(v).slice(-60),paused:v.paused,muted:v.muted,t:Math.round(v.currentTime),
+    fixed:rbtFixed(v),adBox:!!rbtAdBox(v),fsButton:!!rbtFsBtn(v),hidden:!!v.closest('[data-rbt-hidden]')}});
+  out.iframes=[].slice.call(document.querySelectorAll('iframe')).map(function(f){return host(f.src)+' '+sz(f)+(rbtFixed(f)?' fixed':'')});
+  var fl=[];document.querySelectorAll('body *').forEach(function(el){var cs=getComputedStyle(el);
+    if((cs.position==='fixed'||cs.position==='sticky')&&cs.display!=='none'&&cs.visibility!=='hidden'){var r=el.getBoundingClientRect();
+      if(r.width*r.height>4000)fl.push(desc(el)+' '+sz(el)+' z'+cs.zIndex+(el.getAttribute('data-rbt-hidden')?' (hidden by app)':''))}});
+  out.floating=fl.slice(0,25);
+  out.hiddenByApp=document.querySelectorAll('[data-rbt-hidden]').length;
+  var hs={};document.querySelectorAll('script[src],iframe[src]').forEach(function(e){var h=host(e.src);if(h)hs[h]=(hs[h]||0)+1});
+  try{performance.getEntriesByType('resource').forEach(function(e){var h=host(e.name);if(h)hs[h]=(hs[h]||0)+1})}catch(e){}
+  out.hosts=Object.keys(hs).sort();
+  return JSON.stringify(out,null,1);
+})();"""
+
+    private fun checkPage() {
+        web.evaluateJavascript(DIAG_JS) { raw ->
+            val page = try { org.json.JSONTokener(raw).nextValue() as String } catch (_: Exception) { raw ?: "" }
+            val txt = buildString {
+                appendLine("RBT Study course check")
+                appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}")
+                appendLine("phoneFit=$phoneMode blockAds=$blockAds lockAudio=${prefs.getBoolean("lockAudio", true)} pipSupported=${canPip()}")
+                appendLine("videoMode=$videoMode playerFullScreen=${fullView != null} inPip=$inPip")
+                appendLine("blocked: " + (if (blocked.isEmpty()) "none" else blocked.entries.sortedByDescending { it.value }.joinToString { "${it.key}×${it.value}" }))
+                appendLine("pop-out steps:"); popLog.forEach { appendLine("  $it") }
+                appendLine("page:"); append(page)
+            }
+            val tv = TextView(this).apply {
+                text = txt; textSize = 11f; setTextIsSelectable(true); setTextColor(Ui.INK)
+                setPadding(Ui.dp(this@CourseActivity, 16), Ui.dp(this@CourseActivity, 8), Ui.dp(this@CourseActivity, 16), 0)
+            }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Page check")
+                .setView(android.widget.ScrollView(this).apply { addView(tv) })
+                .setPositiveButton("Share") { _, _ ->
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Send the page check"))
+                }
+                .setNeutralButton("Copy") { _, _ ->
+                    (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("Page check", txt))
+                    android.widget.Toast.makeText(this, "Copied. Paste it in your chat with Claude.", android.widget.Toast.LENGTH_LONG).show()
+                }
+                .setNegativeButton("Close", null)
+                .show()
+        }
+    }
+    private fun plog(m: String) { if (popLog.size > 40) popLog.removeAt(0); popLog.add("${System.currentTimeMillis() % 100000}: $m") }
+
+    /** A real tap at a point on the page, given in page (CSS) pixels. Real taps count as the user's own,
+     *  so the page allows full screen afterwards (scripts alone aren't allowed to). */
+    private fun tapPage(x: Double, y: Double, innerWidth: Double) {
+        val scale = if (innerWidth > 0) web.width / innerWidth else resources.displayMetrics.density.toDouble()
+        val px = (x * scale).toFloat(); val py = (y * scale).toFloat()
+        val t = android.os.SystemClock.uptimeMillis()
+        val down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, px, py, 0)
+        val up = android.view.MotionEvent.obtain(t, t + 60, android.view.MotionEvent.ACTION_UP, px, py, 0)
+        down.source = android.view.InputDevice.SOURCE_TOUCHSCREEN; up.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+        web.dispatchTouchEvent(down); web.dispatchTouchEvent(up)
+        down.recycle(); up.recycle()
+        plog("tap ${"%.0f".format(x)},${"%.0f".format(y)} css -> ${px.toInt()},${py.toInt()} px (scale ${"%.2f".format(scale)})")
+    }
+
+    /** Full-screen video, in this order: the lesson player's own Fullscreen button (a real tap), then asking the
+     *  page for full screen right after a harmless real tap, then filling the window by style. Only the first two
+     *  show nothing but the player (no page, no pop-ups) in the small pop-out window. */
     private fun enterVideoMode(then: (() -> Unit)? = null) {
-        if (fullView != null) { refreshPipParams(); then?.invoke(); return }   // the player's own full screen already
+        if (fullView != null) { plog("already full screen"); refreshPipParams(); then?.invoke(); return }
+        popLog.clear(); plog("start")
+        web.evaluateJavascript(FS_TARGET_JS) { raw ->
+            val o = try { org.json.JSONObject(org.json.JSONTokener(raw).nextValue() as String) } catch (_: Exception) { null }
+            plog("target $o")
+            if (o == null || !o.optBoolean("ok")) { cssFill(then); return@evaluateJavascript }
+            val iw = o.optDouble("iw", 0.0)
+            web.postDelayed({   // after scrolling the player into view
+                web.evaluateJavascript(FS_TARGET_JS) { raw2 ->
+                    val o2 = try { org.json.JSONObject(org.json.JSONTokener(raw2).nextValue() as String) } catch (_: Exception) { o }
+                    val btn = o2?.optJSONObject("btn"); val safe = o2?.optJSONObject("safe")
+                    if (btn != null) tapPage(btn.getDouble("x"), btn.getDouble("y"), iw)
+                    web.postDelayed({
+                        if (fullView != null) { plog("player full screen (button)"); then?.let { f -> web.postDelayed({ f() }, 300) }; return@postDelayed }
+                        if (safe != null) tapPage(safe.getDouble("x"), safe.getDouble("y"), iw)
+                        web.evaluateJavascript(FS_REQUEST_JS) { r -> plog("request $r") }
+                        web.postDelayed({
+                            if (fullView != null) { plog("player full screen (request)"); then?.let { f -> web.postDelayed({ f() }, 300) } }
+                            else { plog("no full screen; style fill"); cssFill(then) }
+                        }, 700)
+                    }, 700)
+                }
+            }, 250)
+        }
+    }
+
+    private fun cssFill(then: (() -> Unit)?) {
         web.evaluateJavascript(VIDEO_FILL_JS) { r ->
+            plog("fill $r")
             if (r?.contains("none") == true) {
                 android.widget.Toast.makeText(this, "No video on this page yet. Start the lesson video first.", android.widget.Toast.LENGTH_LONG).show()
                 return@evaluateJavascript
@@ -288,8 +446,10 @@ class CourseActivity : Activity() {
             }
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
                 // Ad requests get an empty answer instead of loading (faster pages, nothing pops up).
-                if (blockAds && !req.isForMainFrame && isAdHost(req.url.host))
+                if (blockAds && !req.isForMainFrame && isAdHost(req.url.host)) {
+                    val h = req.url.host ?: "?"; blocked[h] = (blocked[h] ?: 0) + 1
                     return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                }
                 return null
             }
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
@@ -299,7 +459,7 @@ class CourseActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.GONE
                 if (phoneMode) view.evaluateJavascript(FIT_JS, null)
-                if (blockAds) view.evaluateJavascript(AD_CSS_JS, null)
+                if (blockAds) { view.evaluateJavascript(AD_CSS_JS, null); view.evaluateJavascript(HIDE_EXTRA_PLAYERS_JS, null) }
                 if (isCourseUrl(url)) prefs.edit().putString("last", url).apply()
                 CookieManager.getInstance().flush()
             }
@@ -308,7 +468,7 @@ class CourseActivity : Activity() {
             override fun onProgressChanged(view: WebView, p: Int) {
                 progress.progress = p
                 if (p > 60 && phoneMode) view.evaluateJavascript(FIT_JS, null)
-                if (p > 60 && blockAds) view.evaluateJavascript(AD_CSS_JS, null)
+                if (p > 60 && blockAds) { view.evaluateJavascript(AD_CSS_JS, null); view.evaluateJavascript(HIDE_EXTRA_PLAYERS_JS, null) }
             }
             override fun onShowCustomView(view: View, cb: CustomViewCallback) {   // full-screen video
                 if (fullView != null) { cb.onCustomViewHidden(); return }
@@ -403,6 +563,7 @@ class CourseActivity : Activity() {
             tb("⧉ Pop out", "Full-screen video, then pop it out into a small window") { popOut() },
             adsBtn,
             lockBtn,
+            tb("🩺 Check page", "Make a report of what this page is doing, to send for fixing") { checkPage() },
             modeBtn,
             tb("A−", "Smaller text") { zoom(-10) },
             tb("A+", "Bigger text") { zoom(10) },
