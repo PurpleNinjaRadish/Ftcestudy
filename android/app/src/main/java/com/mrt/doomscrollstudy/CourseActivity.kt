@@ -331,11 +331,11 @@ class CourseActivity : Activity() {
             addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         overlay = videoOverlay()
-        root = FrameLayout(this).apply {
-            addView(column)
-            addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.END).apply { topMargin = Ui.dp(this@CourseActivity, 12); rightMargin = Ui.dp(this@CourseActivity, 12) })
-        }
+        val olp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END)
+        olp.topMargin = Ui.dp(this, 12); olp.rightMargin = Ui.dp(this, 12)
+        root = FrameLayout(this)
+        root.addView(column)
+        root.addView(overlay, olp)
         setContentView(root)
         applyRotation()
         refreshPipParams()
