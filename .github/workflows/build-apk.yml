@@ -2,7 +2,7 @@ name: Build Android APK
 # Shared by both repos. Ftcestudy builds FTCE Study; Doomscroll builds StudyLock.
 on:
   push:
-    branches: [main]
+    branches: [main, rbt-offshoot]
     paths: ["android/**", "web/**", "docs/wiki/**", "content/**", "tools/**", "extension/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch: {}
 jobs:

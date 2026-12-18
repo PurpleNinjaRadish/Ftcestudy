@@ -2,6 +2,10 @@ package com.mrt.doomscrollstudy
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
+import android.os.Build
+import android.util.Rational
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -34,6 +38,9 @@ import android.widget.TextView
  *    inside the screen width. Desktop: the full desktop site, zoomed out to fit, for pages that need it.
  *  - Full-screen video (rotates to landscape), text size, rotation lock, screen stays on.
  *  - Stays signed in (cookies are kept) and reopens where you left off.
+ *  - Pop-out video (picture-in-picture): the video keeps playing in a small window while you take notes in the
+ *    study app or answer messages. The page stays open and visible in the window, so the course page keeps
+ *    running (its timers and video progress continue). It runs in its own task, so the study app stays usable.
  */
 class CourseActivity : Activity() {
     private lateinit var web: WebView
@@ -82,6 +89,72 @@ class CourseActivity : Activity() {
     }
 
     private val phoneMode get() = prefs.getBoolean("phone", true)
+
+    /** Finds the biggest video on the page (a <video>, or a player iframe) and makes it fill the window.
+     *  A player inside another site's iframe can't be reached by script, but its frame can be resized. */
+    private val VIDEO_FILL_JS = """
+(function(){
+  var best=null,area=0;
+  document.querySelectorAll('video,iframe,embed').forEach(function(el){
+    var r=el.getBoundingClientRect(),a=r.width*r.height;
+    var src=(el.currentSrc||el.src||'')+'';
+    var isPlayer=el.tagName==='VIDEO'||/vimeo|youtube|wistia|player|video|kaltura|jwplayer|brightcove|loom/i.test(src);
+    if(isPlayer&&a>area){area=a;best=el}
+  });
+  if(!best)return 'none';
+  var s=document.getElementById('rbt-pip');
+  if(!s){s=document.createElement('style');s.id='rbt-pip';(document.head||document.documentElement).appendChild(s)}
+  s.textContent='.rbt-pip-video{position:fixed!important;inset:0!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;z-index:2147483647!important;background:#000!important;object-fit:contain!important;transform:none!important}html.rbt-pip,html.rbt-pip body{overflow:hidden!important}';
+  best.classList.add('rbt-pip-video');document.documentElement.classList.add('rbt-pip');
+  if(best.tagName==='VIDEO'&&best.paused){try{best.play()}catch(e){}}
+  return best.tagName;
+})();"""
+    private val VIDEO_UNFILL_JS = """
+(function(){
+  document.querySelectorAll('.rbt-pip-video').forEach(function(el){el.classList.remove('rbt-pip-video')});
+  document.documentElement.classList.remove('rbt-pip');
+})();"""
+
+    private fun pipParams(): PictureInPictureParams? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val b = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+        // Android 12+: going Home while the course is open pops the video out on its own.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setAutoEnterEnabled(prefs.getBoolean("autoPip", true)).setSeamlessResizeEnabled(true)
+        return b.build()
+    }
+
+    private fun canPip() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    private fun popOut() {
+        if (!canPip()) {
+            android.widget.Toast.makeText(this, "This phone doesn't support pop-out video.", android.widget.Toast.LENGTH_LONG).show(); return
+        }
+        val p = pipParams() ?: return
+        try { enterPictureInPictureMode(p) } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "Turn on picture-in-picture for RBT Study in Android settings.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Android 8–11 have no auto-enter, so pop out here when leaving with Home.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && canPip() && prefs.getBoolean("autoPip", true)) popOut()
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        if (inPip) {
+            bar.visibility = View.GONE; progress.visibility = View.GONE
+            if (fullView == null) web.evaluateJavascript(VIDEO_FILL_JS, null)
+        } else {
+            bar.visibility = if (fullView == null) View.VISIBLE else View.GONE
+            web.evaluateJavascript(VIDEO_UNFILL_JS, null)
+            web.onResume()
+        }
+    }
+
+    private val inPip get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
@@ -152,6 +225,7 @@ class CourseActivity : Activity() {
         root = FrameLayout(this).apply { addView(column) }
         setContentView(root)
         applyRotation()
+        if (canPip()) pipParams()?.let { try { setPictureInPictureParams(it) } catch (_: Exception) {} }
 
         if (b != null) web.restoreState(b)
         else {
@@ -182,6 +256,7 @@ class CourseActivity : Activity() {
             tb("‹", "Back") { if (web.canGoBack()) web.goBack() },
             tb("⌂ Course", "My courses") { web.loadUrl(DEFAULT_URL) },
             tb("↻", "Reload") { web.reload() },
+            tb("⧉ Pop out", "Pop the video out into a small window") { popOut() },
             modeBtn,
             tb("A−", "Smaller text") { zoom(-10) },
             tb("A+", "Bigger text") { zoom(10) },
@@ -246,8 +321,17 @@ class CourseActivity : Activity() {
     }
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); web.saveState(out) }
-    override fun onPause() { super.onPause(); web.onPause(); CookieManager.getInstance().flush() }
+    // In the pop-out window the activity is "paused" but still on screen: keep the page and video running
+    // (web.onPause() would stop the video). Timers are never paused (no pauseTimers()), so the course page's
+    // own counter keeps going whenever the page is on screen, full size or popped out.
+    override fun onPause() { super.onPause(); if (!inPip) web.onPause(); CookieManager.getInstance().flush() }
     override fun onResume() { super.onResume(); web.onResume() }
+    override fun onStop() {
+        super.onStop()
+        // Closing the pop-out window (swiping it away) stops the activity: pause the video like leaving a page.
+        web.onPause(); CookieManager.getInstance().flush()
+    }
+    override fun onStart() { super.onStart(); web.onResume() }
     override fun onDestroy() { web.destroy(); super.onDestroy() }
 
     @Deprecated("Back leaves full-screen video, then goes back a page")

@@ -10,7 +10,11 @@
         <activity android:name=".MainActivity" android:exported="true" />
         <activity android:name=".HelpActivity" android:exported="false" android:configChanges="orientation|screenSize" />
         <activity android:name=".ReportActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <!-- Own task, so the study app stays usable while the course video is popped out. -->
         <activity android:name=".CourseActivity" android:exported="false" android:hardwareAccelerated="true"
+            android:supportsPictureInPicture="true" android:resizeableActivity="true"
+            android:launchMode="singleTask" android:taskAffinity="${applicationId}.course"
+            android:excludeFromRecents="false" android:label="APF course"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
         <activity android:name=".StudyTimeActivity" android:exported="false" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden" />
         <service
