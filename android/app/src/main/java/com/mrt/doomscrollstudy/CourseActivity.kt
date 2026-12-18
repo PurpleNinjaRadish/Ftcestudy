@@ -81,6 +81,12 @@ class CourseActivity : Activity() {
             "onclickads.net", "trafficjunky.net", "advertising.com", "adroll.com", "quantserve.com",
             "scorecardresearch.com", "serving-sys.com", "flashtalking.com", "contextweb.com", "yieldlab.net",
             "adtech.de", "admixer.net", "undertone.com", "inmobi.com", "applovin.com", "unityads.unity3d.com",
+            // Seen on the APF course pages in a page check (Dec 2026): the ad wrapper that runs the auctions,
+            // the floating "Video Player" (EX.CO) and the bidders it calls over and over.
+            "aditude.io", "ex.co", "channelexco.com", "ingage.tech", "vidazoo.com", "kueezrtb.com",
+            "minutemedia-prebid.com", "streamrail.com", "yellowblue.io", "a-mo.net", "cootlogix.com",
+            "onetag-sys.com", "1rx.io", "smilewanted.com", "cpmstar.com", "liadm.com", "ttdcdn.org",
+            "amspbs.com", "script.ac", "clean.gg", "chukulukuku.com",
         )
         fun isAdHost(host: String?): Boolean {
             var h = (host ?: return false).lowercase()
