@@ -162,6 +162,12 @@ window.rbtMain=function(){var vs=[].slice.call(document.querySelectorAll('video'
   vs.sort(function(a,b){return rbtScore(b)-rbtScore(a)});return vs[0]||null};
 window.rbtFsBtn=function(v){for(var a=v&&v.parentElement;a&&a!==document.body;a=a.parentElement){
   var b=a.querySelector('button[aria-label="Fullscreen"],button[aria-label*="ull screen"],button[aria-label*="ullscreen"],button[class*="fullscreen"]');if(b)return b}return null};
+window.rbtPlay=function(v,why){
+  /* Through Wistia's own player when it's there, so its state stays right; unmuted. */
+  var done=false;
+  try{if(window.Wistia&&Wistia.api){var w=Wistia.api();if(w){w.unmute&&w.unmute();w.play();done=true}}}catch(e){}
+  if(!done&&v){try{v.muted=false;var p=v.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}
+  return done?'wistia':'video'};
 window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.parentElement;a&&a!==document.body;a=a.parentElement){if(a.contains(b))return a}return v};
 """
 
@@ -238,7 +244,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
     var v=rbtMain();
     if(v){
       if(!played){
-        if(v.paused&&!v.ended){var p=v.play();if(p&&p.then)p.then(function(){played=true;log('playing')}).catch(function(e){log('play refused: '+e.name)})}
+        if(v.paused&&!v.ended){played=true;log('play via '+rbtPlay(v))}
         else{played=true}
       }
       sessionStorage.removeItem(key);
@@ -262,8 +268,11 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
   var b=rbtFsBtn(v),out={ok:true,iw:window.innerWidth};
   if(b){var r=b.getBoundingClientRect(),cs=getComputedStyle(b);
     out.btn=(r.width>4&&r.height>4&&cs.visibility!=='hidden'&&cs.display!=='none'&&cs.pointerEvents!=='none')?{x:r.left+r.width/2,y:r.top+r.height/2}:null}
-  var h=document.querySelector('h1');
-  if(h){var hr=h.getBoundingClientRect();if(hr.height>0&&hr.top>=0&&hr.top<innerHeight)out.safe={x:hr.left+8,y:hr.top+hr.height/2}}
+  out.playing=!v.paused&&!v.ended;
+  var box=rbtPlayerBox(v),pts=[[6,6],[innerWidth-6,6],[6,innerHeight-6],[innerWidth-6,innerHeight-6],[innerWidth/2,6],[innerWidth/2,innerHeight-6]];
+  var h=document.querySelector('h1');if(h){var hr=h.getBoundingClientRect();pts.unshift([hr.left+8,hr.top+hr.height/2])}
+  for(var i=0;i<pts.length;i++){var e=document.elementFromPoint(pts[i][0],pts[i][1]);
+    if(e&&!box.contains(e)&&!e.closest('a,button,input,select,textarea,label,[role=button],[onclick],video,iframe,[role=application]')){out.safe={x:pts[i][0],y:pts[i][1]};break}}
   return JSON.stringify(out);
 })();"""
 
@@ -388,6 +397,10 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
     /** Full-screen video, in this order: the lesson player's own Fullscreen button (a real tap), then asking the
      *  page for full screen right after a harmless real tap, then filling the window by style. Only the first two
      *  show nothing but the player (no page, no pop-ups) in the small pop-out window. */
+    /** Full-screen video without touching the player itself (a tap on the player can pause it when its
+     *  controls are hidden): first a real tap somewhere harmless, then the page is asked for full screen.
+     *  The player's own Fullscreen button is only a fallback, and filling the window by style the last resort.
+     *  If the video was playing before, it is started again afterwards. */
     private fun enterVideoMode(then: (() -> Unit)? = null) {
         if (fullView != null) { plog("already full screen"); refreshPipParams(); then?.invoke(); return }
         popLog.clear(); plog("start")
@@ -395,24 +408,33 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
             val o = try { org.json.JSONObject(org.json.JSONTokener(raw).nextValue() as String) } catch (_: Exception) { null }
             plog("target $o")
             if (o == null || !o.optBoolean("ok")) { cssFill(then); return@evaluateJavascript }
-            val iw = o.optDouble("iw", 0.0)
+            val iw = o.optDouble("iw", 0.0); val wasPlaying = o.optBoolean("playing")
+            val done = { how: String -> plog("player full screen ($how)"); if (wasPlaying) resumeSoon(); then?.let { f -> web.postDelayed({ f() }, 300) }; Unit }
             web.postDelayed({   // after scrolling the player into view
                 web.evaluateJavascript(FS_TARGET_JS) { raw2 ->
                     val o2 = try { org.json.JSONObject(org.json.JSONTokener(raw2).nextValue() as String) } catch (_: Exception) { o }
                     val btn = o2?.optJSONObject("btn"); val safe = o2?.optJSONObject("safe")
-                    if (btn != null) tapPage(btn.getDouble("x"), btn.getDouble("y"), iw)
+                    if (safe != null) tapPage(safe.getDouble("x"), safe.getDouble("y"), iw)
+                    web.evaluateJavascript(FS_REQUEST_JS) { r -> plog("request $r") }
                     web.postDelayed({
-                        if (fullView != null) { plog("player full screen (button)"); then?.let { f -> web.postDelayed({ f() }, 300) }; return@postDelayed }
-                        if (safe != null) tapPage(safe.getDouble("x"), safe.getDouble("y"), iw)
-                        web.evaluateJavascript(FS_REQUEST_JS) { r -> plog("request $r") }
+                        if (fullView != null) { done("request"); return@postDelayed }
+                        if (btn != null) tapPage(btn.getDouble("x"), btn.getDouble("y"), iw)
                         web.postDelayed({
-                            if (fullView != null) { plog("player full screen (request)"); then?.let { f -> web.postDelayed({ f() }, 300) } }
-                            else { plog("no full screen; style fill"); cssFill(then) }
+                            if (fullView != null) done("button")
+                            else { plog("no full screen; style fill"); if (wasPlaying) resumeSoon(); cssFill(then) }
                         }, 700)
                     }, 700)
                 }
             }, 250)
         }
+    }
+
+    private val RESUME_JS = HELPERS_JS + """
+(function(){var v=rbtMain();if(!v)return 'none';if(!v.paused||v.ended)return 'playing';return 'resumed via '+rbtPlay(v)})();"""
+
+    /** Starts the lesson again if going full screen or popping out paused it. */
+    private fun resumeSoon() {
+        for (d in longArrayOf(400, 1500)) web.postDelayed({ web.evaluateJavascript(RESUME_JS) { r -> plog("resume $r") } }, d)
     }
 
     private fun cssFill(then: (() -> Unit)?) {
@@ -473,6 +495,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
         super.onPictureInPictureModeChanged(inPip, newConfig)
         if (inPip) {
             bar.visibility = View.GONE; progress.visibility = View.GONE
+            resumeSoon()
             if (fullView == null) { web.evaluateJavascript(VIDEO_FILL_JS, null); videoMode = true }
         } else {
             // Back from the small window: stay on the full-screen video; "Exit video" returns to the page.
