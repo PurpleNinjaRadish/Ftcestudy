@@ -279,7 +279,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
   var b=rbtFsBtn(v),out={ok:true,iw:window.innerWidth};
   if(b){var r=b.getBoundingClientRect(),cs=getComputedStyle(b);
     out.btn=(r.width>4&&r.height>4&&cs.visibility!=='hidden'&&cs.display!=='none'&&cs.pointerEvents!=='none')?{x:r.left+r.width/2,y:r.top+r.height/2}:null}
-  out.playing=!v.paused&&!v.ended;
+  out.playing=!v.paused&&!v.ended;if(out.playing)window.rbtResume=Date.now();
   var box=rbtPlayerBox(v),pts=[[6,6],[innerWidth-6,6],[6,innerHeight-6],[innerWidth-6,innerHeight-6],[innerWidth/2,6],[innerWidth/2,innerHeight-6]];
   var h=document.querySelector('h1');if(h){var hr=h.getBoundingClientRect();pts.unshift([hr.left+8,hr.top+hr.height/2])}
   for(var i=0;i<pts.length;i++){var e=document.elementFromPoint(pts[i][0],pts[i][1]);
@@ -442,7 +442,9 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
     }
 
     private val RESUME_JS = HELPERS_JS + """
-(function(){var v=rbtMain();if(!v)return 'none';if(!v.paused||v.ended)return 'playing';return 'resumed via '+rbtPlay(v)})();"""
+(function(){var v=rbtMain();if(!v)return 'none';if(!window.rbtResume)return 'not asked';
+  if(Date.now()-window.rbtResume>6000){window.rbtResume=0;return 'too late'}
+  if(!v.paused||v.ended)return 'playing';return 'resumed via '+rbtPlay(v)})();"""
 
     /** Starts the lesson again if going full screen or popping out paused it. */
     private fun resumeSoon() {
@@ -720,7 +722,9 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
 
     private fun applyMode() {
         web.settings.apply {
-            userAgentString = if (phoneMode) mobileUa else DESKTOP_UA
+            // Both modes keep the phone's own identity: with a desktop identity the video player treats a tap like a
+            // mouse click and pauses, instead of showing its touch controls. Desktop mode only widens the layout.
+            userAgentString = mobileUa
             useWideViewPort = !phoneMode       // desktop: lay out at full width, then zoom out to fit
             loadWithOverviewMode = !phoneMode
         }
