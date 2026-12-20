@@ -162,12 +162,23 @@ window.rbtMain=function(){var vs=[].slice.call(document.querySelectorAll('video'
   vs.sort(function(a,b){return rbtScore(b)-rbtScore(a)});return vs[0]||null};
 window.rbtFsBtn=function(v){for(var a=v&&v.parentElement;a&&a!==document.body;a=a.parentElement){
   var b=a.querySelector('button[aria-label="Fullscreen"],button[aria-label*="ull screen"],button[aria-label*="ullscreen"],button[class*="fullscreen"]');if(b)return b}return null};
+/* Remembers the student's own mute choice (saved on the phone for this site, so it lasts between lessons and
+   sessions). Only volume changes right after a real touch count; changes the app or the player make don't. */
+window.rbtWantMute=function(){try{return localStorage.getItem('rbtMuted')==='1'}catch(e){return false}};
+if(!window.rbtMuteWatch){window.rbtMuteWatch=1;window.rbtTouch=0;window.rbtSelf=0;
+  ['pointerdown','touchstart','mousedown','keydown'].forEach(function(t){document.addEventListener(t,function(){window.rbtTouch=Date.now()},true)});
+  document.addEventListener('volumechange',function(e){var v=e.target;if(!v||v.tagName!=='VIDEO')return;
+    var now=Date.now();if(now-window.rbtSelf<2500||now-window.rbtTouch>2500)return;
+    try{localStorage.setItem('rbtMuted',v.muted||v.volume===0?'1':'0')}catch(x){}},true)}
+window.rbtApplyMute=function(v){var m=rbtWantMute();window.rbtSelf=Date.now();
+  try{if(window.Wistia&&Wistia.api){var w=Wistia.api();if(w){m?w.mute():w.unmute();return}}}catch(e){}
+  if(v)v.muted=m};
 window.rbtPlay=function(v,why){
-  /* Through Wistia's own player when it's there, so its state stays right; unmuted. */
-  var done=false;
-  try{if(window.Wistia&&Wistia.api){var w=Wistia.api();if(w){w.unmute&&w.unmute();w.play();done=true}}}catch(e){}
-  if(!done&&v){try{v.muted=false;var p=v.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}
-  return done?'wistia':'video'};
+  /* Through Wistia's own player when it's there, so its state stays right; muted only if the student chose that. */
+  var done=false;window.rbtSelf=Date.now();
+  try{if(window.Wistia&&Wistia.api){var w=Wistia.api();if(w){rbtWantMute()?w.mute():w.unmute();w.play();done=true}}}catch(e){}
+  if(!done&&v){try{v.muted=rbtWantMute();var p=v.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}
+  return (done?'wistia':'video')+(rbtWantMute()?' (muted, your choice)':'')};
 window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.parentElement;a&&a!==document.body;a=a.parentElement){if(a.contains(b))return a}return v};
 """
 
@@ -245,7 +256,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
     if(v){
       if(!played){
         if(v.paused&&!v.ended){played=true;log('play via '+rbtPlay(v))}
-        else{played=true}
+        else{played=true;if(!!v.muted!==rbtWantMute()){rbtApplyMute(v);log('mute set to your choice: '+rbtWantMute())}}
       }
       sessionStorage.removeItem(key);
     }else if(!isQuiz()&&wantsVideo()&&Date.now()-t0>9000&&!leaving){
@@ -340,6 +351,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
   out.floating=fl.slice(0,25);
   out.hiddenByApp=document.querySelectorAll('[data-rbt-hidden]').length;
   out.lessonLog=window.rbtLog||[];
+  out.savedMute=rbtWantMute();
   out.wistia=[].slice.call(document.querySelectorAll('.wistia_embed,[class*="wistia"],[id^="wistia"]')).slice(0,5).map(function(e){return desc(e)+' '+sz(e)});
   var hs={};document.querySelectorAll('script[src],iframe[src]').forEach(function(e){var h=host(e.src);if(h)hs[h]=(hs[h]||0)+1});
   try{performance.getEntriesByType('resource').forEach(function(e){var h=host(e.name);if(h)hs[h]=(hs[h]||0)+1})}catch(e){}
