@@ -70,8 +70,8 @@ class CourseActivity : Activity() {
      *    window keeps it closed until the next lesson);
      *  - already in the small window when the next lesson starts: shows that lesson's video in it, not the page;
      *  - while playing, pressing Home also pops it out. */
-    private val PLAYING_JS = HELPERS_JS + """
-(function(){var v=rbtMain();return JSON.stringify({p:!!(v&&!v.paused&&!v.ended&&v.currentTime>0.5),path:location.pathname})})();"""
+    private val PLAYING_JS by lazy { HELPERS_JS + """
+(function(){var v=rbtMain();return JSON.stringify({p:!!(v&&!v.paused&&!v.ended&&v.currentTime>0.5),path:location.pathname})})();""" }
     private val autoPopTick = object : Runnable {
         override fun run() {
             if (isDestroyed) return
