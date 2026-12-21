@@ -58,6 +58,41 @@ class CourseActivity : Activity() {
     private lateinit var lockBtn: TextView
     private lateinit var quizBtn: TextView
     private lateinit var nextBtn: TextView
+    private lateinit var popBtn: TextView
+    private val autoPop get() = prefs.getBoolean("autoPop", true)
+    @Volatile private var playingNow = false
+    private var autoPoppedPath: String? = null
+    private var pipFilledPath: String? = null
+    private var visibleNow = false
+
+    /** Auto pop-out: every 1.5 s, checks whether the lesson video is playing.
+     *  - playing on screen, not yet popped for this lesson: pops it out (once per lesson, so closing the small
+     *    window keeps it closed until the next lesson);
+     *  - already in the small window when the next lesson starts: shows that lesson's video in it, not the page;
+     *  - while playing, pressing Home also pops it out. */
+    private val PLAYING_JS = HELPERS_JS + """
+(function(){var v=rbtMain();return JSON.stringify({p:!!(v&&!v.paused&&!v.ended&&v.currentTime>0.5),path:location.pathname})})();"""
+    private val autoPopTick = object : Runnable {
+        override fun run() {
+            if (isDestroyed) return
+            if (visibleNow && autoPop && isCourseUrl(web.url)) web.evaluateJavascript(PLAYING_JS) { raw ->
+                val o = try { org.json.JSONObject(org.json.JSONTokener(raw).nextValue() as String) } catch (_: Exception) { null }
+                val playing = o?.optBoolean("p") == true; val path = o?.optString("path")
+                if (playing != playingNow) { playingNow = playing; refreshPipParams() }
+                if (playing && path != null) {
+                    if (inPip) {
+                        if (fullView == null && pipFilledPath != path) {
+                            pipFilledPath = path; videoMode = true
+                            web.evaluateJavascript(VIDEO_FILL_JS) { r -> plog("auto pop-out: new lesson in small window ($r)") }
+                        }
+                    } else if (autoPoppedPath != path && fullView == null && !videoMode) {
+                        autoPoppedPath = path; plog("auto pop-out: lesson playing"); popOut()
+                    }
+                }
+            }
+            web.postDelayed(this, 1500)
+        }
+    }
     private lateinit var overlay: LinearLayout
     private var videoMode = false
     @Volatile private var blockAds = true
@@ -319,7 +354,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
         val b = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
         // Android 12+: going Home while the course is open pops the video out on its own.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setAutoEnterEnabled(videoMode || fullView != null).setSeamlessResizeEnabled(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setAutoEnterEnabled(videoMode || fullView != null || (autoPop && playingNow)).setSeamlessResizeEnabled(true)
         return b.build()
     }
 
@@ -365,7 +400,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
             val txt = buildString {
                 appendLine("RBT Study course check (build ${BuildConfig.BUILD})")
                 appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}")
-                appendLine("phoneFit=$phoneMode blockAds=$blockAds autoQuiz=${prefs.getBoolean("autoQuiz", true)} autoNext=${prefs.getBoolean("autoNext", true)} lockAudio=${prefs.getBoolean("lockAudio", true)} pipSupported=${canPip()}")
+                appendLine("phoneFit=$phoneMode blockAds=$blockAds autoQuiz=${prefs.getBoolean("autoQuiz", true)} autoNext=${prefs.getBoolean("autoNext", true)} autoPop=$autoPop lockAudio=${prefs.getBoolean("lockAudio", true)} pipSupported=${canPip()}")
                 appendLine("videoMode=$videoMode playerFullScreen=${fullView != null} inPip=$inPip")
                 appendLine("blocked: " + (if (blocked.isEmpty()) "none" else blocked.entries.sortedByDescending { it.value }.joinToString { "${it.key}×${it.value}" }))
                 appendLine("pop-out steps:"); popLog.forEach { appendLine("  $it") }
@@ -571,7 +606,8 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
                 if (prefs.getBoolean("autoQuiz", true) && isCourseUrl(url)) view.postDelayed({ view.evaluateJavascript(QUIZ_START_JS, null) }, 800)
             }
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                if (videoMode) exitVideoMode()
+                pipFilledPath = null; playingNow = false
+                if (videoMode && !inPip) exitVideoMode() else if (inPip) videoMode = false
                 if (!inPip) progress.visibility = View.VISIBLE
             }
             override fun onPageFinished(view: WebView, url: String?) {
@@ -619,6 +655,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
         setContentView(root)
         applyRotation()
         refreshPipParams()
+        web.postDelayed(autoPopTick, 3000)
         if (intent.getBooleanExtra(EXTRA_STOP_AUDIO, false)) stopAudio()
         // Android 13+: allow the "Course is playing" notification (the lock-screen audio still works without it).
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -673,6 +710,9 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
         quizBtn = tb("", "Open quizzes by themselves when a quiz lesson loads") {
             prefs.edit().putBoolean("autoQuiz", !prefs.getBoolean("autoQuiz", true)).apply(); updateLabels()
         }
+        popBtn = tb("", "Pop the video out by itself when a lesson starts playing") {
+            prefs.edit().putBoolean("autoPop", !autoPop).apply(); updateLabels(); refreshPipParams()
+        }
         nextBtn = tb("", "Play videos by themselves and go to the next lesson after a quiz") {
             prefs.edit().putBoolean("autoNext", !prefs.getBoolean("autoNext", true)).apply(); updateLabels()
         }
@@ -690,6 +730,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
             adsBtn,
             quizBtn,
             nextBtn,
+            popBtn,
             lockBtn,
             tb("🩺 Check page", "Make a report of what this page is doing, to send for fixing") { checkPage() },
             modeBtn,
@@ -717,6 +758,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
         adsBtn.text = if (blockAds) "🛡 Ads blocked" else "🛡 Ads allowed"
         quizBtn.text = if (prefs.getBoolean("autoQuiz", true)) "📝 Quiz auto-start" else "📝 Quiz: tap to start"
         nextBtn.text = if (prefs.getBoolean("autoNext", true)) "⏭ Auto-play & next" else "⏭ Manual"
+        popBtn.text = if (autoPop) "⧉ Auto pop-out" else "⧉ Pop-out: manual"
         lockBtn.text = if (prefs.getBoolean("lockAudio", true)) "🔒 Audio on lock" else "🔒 Pause on lock"
     }
 
@@ -787,6 +829,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
     private var leftPip = false
     override fun onStop() {
         super.onStop()
+        visibleNow = false
         CookieManager.getInstance().flush()
         if (leftPip || isFinishing || !prefs.getBoolean("lockAudio", true)) {
             // Swiping the small window away, closing, or "Pause on lock": pause like leaving a page.
@@ -794,8 +837,8 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
         }
         leftPip = false
     }
-    override fun onStart() { super.onStart(); web.onResume() }
-    override fun onDestroy() { CourseAudioService.stop(this); web.destroy(); super.onDestroy() }
+    override fun onStart() { super.onStart(); visibleNow = true; web.onResume() }
+    override fun onDestroy() { web.removeCallbacks(autoPopTick); CourseAudioService.stop(this); web.destroy(); super.onDestroy() }
 
     @Deprecated("Back leaves full-screen video, then goes back a page")
     override fun onBackPressed() {
