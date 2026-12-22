@@ -1,7 +1,7 @@
 # RBT | Registered Behavior Technician (BACB)
 about: Domain titles, task codes and question counts follow the BACB's RBT Test Content Outline (3rd ed.), used for RBT exams from January 1, 2026. Tasks are summarized in our own words. Ethics items follow the RBT Ethics Code (2.0). Study guides and practice questions are original, written by AI in the style of the RBT exam. This pack is not from, or endorsed by, the BACB or Autism Partnership Foundation.
 
-## 1 | Data Collection and Graphing (A) | 17
+## 1 | Data Collection and Graphing | 17
 overview: RBTs measure behavior every session, so the exam checks that you can pick the right measurement, describe behavior objectively, turn raw data into rates, durations and percentages, read a graph, and explain why sloppy data or sloppy procedures hurt the client. About 13 of the 75 scored questions.
 * A.1 Use continuous measurement (frequency, duration, latency, IRT)
   means: Continuous measurement records every instance of the behavior during the whole observation.
@@ -93,7 +93,7 @@ D) There is no risk if the coworker remembers well
 Why: Data reconstructed from memory are unreliable, and treatment decisions depend on accurate data.
 Trap: "No risk" ignores how memory distorts counts. | Ask how the data are used; unreliable data → wrong decisions
 
-## 2 | Behavior Assessment (B) | 11
+## 2 | Behavior Assessment | 11
 overview: RBTs help with assessments under a supervisor's direction: finding out what a client prefers, measuring which skills are present or missing, and gathering information on why problem behavior happens. About 8 of the 75 scored questions.
 * B.1 Conduct preference assessments (multiple stimulus, paired stimulus, free operant)
   means: Preference assessments identify items or activities that may work as reinforcers.
@@ -151,7 +151,7 @@ D) Record the behavior as noncompliance
 Why: Preferences shift over time, so frequent brief preference checks keep reinforcers effective.
 Trap: Old results can be out of date. | Notice the change; reassess preference
 
-## 3 | Behavior Acquisition (C) | 25
+## 3 | Behavior Acquisition | 25
 overview: This is the largest domain. It covers how RBTs teach new skills: reinforcement, conditioned reinforcers, discrete-trial teaching, naturalistic teaching, chaining, discrimination training, prompting and fading, generalization, maintenance, shaping and token economies. About 19 of the 75 scored questions.
 * C.1 Use positive and negative reinforcement (magnitude, intensity, variety, schedule)
   means: Reinforcement is any consequence that increases future behavior.
@@ -283,7 +283,7 @@ D) Extinction
 Why: Reinforcing every correct response builds a new skill quickly; schedules are thinned later.
 Trap: Intermittent schedules maintain skills. | New skill → reinforce every time
 
-## 4 | Behavior Reduction (D) | 19
+## 4 | Behavior Reduction | 19
 overview: RBTs implement plans written by a supervisor to reduce problem behavior: knowing the functions of behavior, antecedent strategies, differential reinforcement, extinction, punishment and its side effects, and crisis procedures. About 14 of the 75 scored questions.
 * D.1 Identify common functions of behavior
   means: Behavior serves a function, the reinforcer that keeps it going.
@@ -378,7 +378,7 @@ D) Forward chaining
 Why: Several easy requests that the client reliably follows build momentum before the harder request.
 Trap: | Look for easy requests placed before a hard one
 
-## 5 | Documentation and Reporting (E) | 13
+## 5 | Documentation and Reporting | 13
 overview: RBTs communicate with their supervisor quickly and objectively: passing on concerns from caregivers and others, asking for clinical direction, reporting anything that may affect the client's progress, and writing objective session notes that follow legal and workplace rules. About 10 of the 75 scored questions.
 * E.1 Communicate concerns and suggestions from the intervention team to the supervisor
   means: Caregivers, teachers and other providers often share concerns, and the RBT passes them on promptly.
@@ -433,7 +433,7 @@ D) Ask another RBT to write it
 Why: Notes must be accurate and honest; backdating a record is falsification.
 Trap: Backdating may seem harmless but makes the legal record false. | Follow policy; never falsify dates
 
-## 6 | Ethics (F) | 15
+## 6 | Ethics | 15
 overview: RBTs follow the RBT Ethics Code (2.0): acting in clients' best interest, working only within their competence and under ongoing supervision, protecting confidential information, making honest public statements, avoiding harmful multiple relationships, following gift rules, acting professionally and practicing cultural humility. About 11 of the 75 scored questions.
 * F.1 Apply the core principles of the ethics code
   means: Four core principles underlie the code: benefit others; treat others with compassion, dignity and respect; behave with integrity; ensure competence.
