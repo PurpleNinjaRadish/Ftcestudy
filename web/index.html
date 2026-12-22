@@ -362,7 +362,7 @@ function coachTorn(q,i,j,comp){const [da,db]=wordDiff(q.ch[i],q.ch[j]);const ts=
 const METHODS=[
  {id:'quiz',n:'Classic quiz',d:'Exam-style questions with instant feedback',ic:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'},
  {id:'cards',n:'Flashcards',d:'Flip, rate, repeat',ic:'<rect x="4" y="3" width="12" height="16" rx="2"/><path d="M8 21h11V7"/>'},
- {id:'listen',n:'Listen & learn',d:'Hear the review, then a quick check',ic:SPK},
+ {id:'listen',n:'Listen & learn',d:'A short spoken overview of each part of the exam, with more detail when you want it',ic:SPK},
  {id:'match',n:'Match game',d:'Pair terms and answers against the clock',ic:'<rect x="3" y="4" width="7" height="6" rx="1"/><rect x="14" y="14" width="7" height="6" rx="1"/><path d="M10 7h4v10"/>'},
  {id:'blank',n:'Fill the blank',d:'Type the missing word',ic:'<path d="M4 7h16M4 17h5M15 17h5"/><path d="M10 12h4"/>'},
  {id:'speed',n:'Speed round',d:'8 questions, beat the clock',ic:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'},
@@ -1304,10 +1304,70 @@ START.blank=()=>{R.bl=shuffle(pool('blanks',compFilter(R.opts))).slice(0,15);R.b
 STEP.blank=()=>{if(R.bi>=R.bl.length){doneScreen(`${R.right} right`,'','More blanks');return}const b=R.bl[R.bi++];R.blank=b;R.bDone=false;R.done=R.bi-1;updRun();
  stage().innerHTML=`<div class="qhead">${kbadge(b.kind)}${spkBtn(sayId(b.t.replace('_____',' blank ')))}</div><p class="stem">${esc(b.t)}</p><form id="bform" class="row"><input id="bin" autocomplete="off" aria-label="Your answer" style="flex:1 1 200px"><button class="big" type="submit">Check</button><button type="button" data-act="hint">Hint</button></form><div id="bfb" class="fb"></div><div class="row" style="margin-top:10px"><button class="ghost" data-act="nextQ">Skip</button></div>`;$('#bin').focus()};
 /* listen & learn */
-START.listen=()=>{R.ch=pool('chunks',compFilter(R.opts));R.li=0;R.total=R.ch.length;R.done=0;if(!R.total){doneScreen('Nothing to listen to yet','<p>Add official guide pages or notes in the Library.</p>');return}if(!R.opts.comp)R.li=S.listenIdx%R.ch.length;STEP.listen()};
-STEP.listen=()=>{if(R.opts.comp!=null&&R.li>=R.ch.length){doneScreen('All passages heard','','Start over');return}const c=R.ch[R.li%R.ch.length];R.lc=c;R.done=R.li;updRun();
- stage().innerHTML=`<div class="qhead">${kbadge(c.kind)}<span class="small mute">Passage ${R.li%R.ch.length+1} of ${R.ch.length}</span></div><div class="passage" style="font-size:18px">${esc(c.t)}</div><div class="row" style="margin-top:12px">${spkBtn(sayId(c.t),'Play')}<button class="big" data-act="listenNext">Next passage</button><button data-act="listenCheck">Quick check</button></div><div id="lcheck"></div>`;
- setTimeout(()=>{const b=stage().querySelector('.spk');if(b&&R&&R.lc===c)speak(c.t,b)},200)};
+/* ================= Listen & learn =================
+   One part of the exam at a time (RBT: domains A–F; FTCE: competencies). Each part opens with a short spoken
+   overview from its study guide. "Go deeper" explains each task/skill in plain words, with the best one or two
+   passages from the student's own files for that task: legal notices, page furniture, links and question text are
+   removed, and passages that repeat the guide or each other are skipped. Anything can go on a review list. */
+const LN_LEGAL=/copyright|©|\(c\)\s*\d{4}|all rights reserved|unauthori[sz]ed|reproduc|trademark|terms of (use|service)|privacy|disclaim|liabilit|licen[cs]e|®|™|confidential|do not (copy|distribute)|www\.|https?:|\.(com|org|net)\b|page \d+( of \d+)?|\bversion \d|\brev(ised)?\.?\s*\d|^\s*\d+\s*$|table of contents|handbook|for more information|contact us|@/i;
+const LN_QUESTION=/(\(?\b[A-Da-d][\).])\s+\S[\s\S]*(\(?\b[A-Da-d][\).])\s+\S|correct answer|answer key|which of the following|which statement|select the best|best describes|_{3,}|\?/i;
+const lnWords=t=>new Set(String(t).toLowerCase().match(/[a-z]{4,}/g)||[]);
+const lnSame=(a,b)=>{if(!a.size||!b.size)return 0;let n=0;for(const w of a)if(b.has(w))n++;return n/Math.min(a.size,b.size)};
+/* cleaned text of one passage, cut into short readable pieces (about 550 characters each) */
+function lnClean(t){
+ const sents=String(t).replace(/\s+/g,' ').split(/(?<=[.!])\s+(?=[A-Z0-9(])/);
+ const keep=sents.filter(x=>x.length>25&&!LN_LEGAL.test(x)&&!LN_QUESTION.test(x)&&!/^\s*(\d+[.)]\s|\(?[A-Da-d][\).]|Q\d|Question\b|Answer\b)/.test(x));
+ const out=[];let cur='';
+ for(const x of keep){if(cur&&cur.length+x.length>550){out.push(cur);cur=''}cur=(cur?cur+' ':'')+x}
+ if(cur)out.push(cur);
+ return out.filter(x=>x.length>=140)}
+/* the student's passages for one part of the exam, cleaned, de-duplicated and sorted to its tasks */
+function lnExtras(code,comp){
+ const g=comp.guide||{};const seen=[lnWords(g.overview||''),...(g.skills||[]).map(x=>lnWords(`${x.means} ${(x.know||[]).join(' ')}`))];
+ const byTask={};const m=skillMatcher(comp.skills||[]);
+ for(const x of pool('chunks',{comp:comp.key,code})){
+  for(const t of lnClean(x.t)){const w=lnWords(t);
+   if(seen.some(s=>lnSame(w,s)>.6))continue;seen.push(w);
+   const i=m(t);(byTask[i]=byTask[i]||[]).push({t,kind:x.kind})}}
+ for(const k in byTask)byTask[k]=byTask[k].sort((a,b)=>Math.abs(a.t.length-450)-Math.abs(b.t.length-450)).slice(0,2);
+ return byTask}
+const lnId=(code,key,i)=>`${code}|${key}|${i}`;
+const lnRev=()=>S.lnRev=S.lnRev||{};
+function lnUnits(){const out=[];for(const code of S.focus){const e=EX(code);for(const k of compsOf(code)){
+  if(R.opts.comp!=null&&R.opts.comp!==undefined&&(k.key!==R.opts.comp||(R.opts.code&&R.opts.code!==code)))continue;
+  out.push({code,e,k})}}
+ if(R.lnOnlyRev){const rv=lnRev();return out.filter(u=>Object.keys(rv).some(id=>id.startsWith(u.code+'|'+u.k.key+'|')))}
+ return out}
+function lnOverview(u){const g=u.k.guide||{};
+ if(g.overview)return g.overview;
+ const sk=(g.skills&&g.skills.length?g.skills.map(x=>x.means):u.k.skills).filter(Boolean).slice(0,4);
+ return sk.length?`This part covers: ${sk.join(' ')}`:'No overview yet. Open this lesson in Learn and tap AI study guide.'}
+const lnTaskText=s=>[s.means,...(s.know||[]).slice(0,4)].filter(Boolean).join('. ').replace(/\.\./g,'.');
+START.listen=()=>{R.li=0;R.total=0;R.done=0;R.lnDeep=false;R.lnOnlyRev=!!R.opts.rev;
+ const u=lnUnits();if(!u.length){doneScreen(R.lnOnlyRev?'Your review list is empty':'Nothing to listen to yet',R.lnOnlyRev?'<p>Tap ☆ Review later on anything you want to hear again.</p>':'<p>Pick an exam, or add material in the Library.</p>');return}
+ R.lnI=R.opts.comp!=null?0:Math.min(S.lnPos||0,u.length-1);STEP.listen()};
+STEP.listen=()=>{
+ const units=lnUnits();if(!units.length){START.listen();return}
+ R.lnI=Math.max(0,Math.min(R.lnI,units.length-1));const u=units[R.lnI],e=u.e,k=u.k,V=VOC(e),g=k.guide||{};
+ R.total=units.length;R.done=R.lnI;updRun();S.lnPos=R.lnI;
+ const rv=lnRev(),star=(i,label)=>{const on=!!rv[lnId(u.code,k.key,i)];return `<button class="${on?'chip on':'chip'}" data-act="lnStar" data-i="${i}" aria-pressed="${on}">${on?'★ On review list':'☆ '+(label||'Review later')}</button>`};
+ const head=`${unitTag(e,k)}${k.title}`,ov=lnOverview(u);
+ const nRev=Object.keys(rv).filter(id=>S.focus.some(c=>id.startsWith(c+'|'))).length;
+ let deep='';
+ if(R.lnDeep){const sk=(g.skills&&g.skills.length?g.skills:(k.skills||[]).map(x=>({skill:x,means:'',know:[]})));const ex=lnExtras(u.code,k);
+  deep=sk.map((x,i)=>{if(R.lnOnlyRev&&!rv[lnId(u.code,k.key,i)]&&!rv[lnId(u.code,k.key,-1)])return '';const say=`${x.skill}. ${lnTaskText(x)}`;
+   const mats=(ex[i]||[]).map(m=>`<div class="passage small" style="margin-top:6px">${kbadge(m.kind)} ${esc(m.t)} ${spkBtn(sayId(m.t),'Play')}</div>`).join('');
+   return `<div class="card" style="margin-top:10px"><b>${esc(x.skill)}</b>${x.means?`<p style="margin:6px 0">${esc(x.means)}</p>`:''}${(x.know||[]).length?`<ul style="margin:4px 0 6px;padding-left:1.2em">${x.know.slice(0,4).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+    <div class="row">${x.means?spkBtn(sayId(say),'Play'):''}${star(i)}</div>${mats?`<details style="margin-top:8px"><summary class="small" style="cursor:pointer">From your materials (${(ex[i]||[]).length})</summary>${mats}</details>`:''}</div>`}).join('')}
+ stage().innerHTML=`<div class="qhead"><span class="small mute">${esc(e.n)} · ${R.lnI+1} of ${units.length}</span>
+  <button class="${R.lnOnlyRev?'chip on':'chip'}" data-act="lnOnlyRev" aria-pressed="${R.lnOnlyRev}">Only my review list (${nRev})</button></div>
+  <h2 style="margin:8px 0 4px">${esc(head)}</h2>${k.w?`<p class="small mute" style="margin:0 0 8px">About ${k.w}% of the test</p>`:''}
+  <div class="card"><p class="small mute" style="margin:0 0 4px">Overview</p><div class="passage" style="font-size:18px">${esc(ov)}</div>
+   <div class="row" style="margin-top:10px">${spkBtn(sayId(`${head}. ${ov}`),'Play overview')}<button class="big" data-act="lnDeep">${R.lnDeep?'Hide details':'Go deeper'}</button>${star(-1,'Review this '+V.u+' later')}</div></div>
+  ${R.lnDeep?(()=>{const g0=(lnExtras(u.code,k)[-1]||[]);return g0.length?`<details class="card" style="margin-top:10px"><summary class="small" style="cursor:pointer">From your materials, about this whole ${V.u} (${g0.length})</summary>${g0.map(m=>`<div class="passage small" style="margin-top:6px">${kbadge(m.kind)} ${esc(m.t)} ${spkBtn(sayId(m.t),'Play')}</div>`).join('')}</details>`:''})():''}
+  ${deep}
+  <div class="row" style="margin-top:14px;justify-content:space-between"><button data-act="lnGo" data-d="-1" ${R.lnI?'':'disabled'}>‹ Previous</button><button class="big" data-act="lnGo" data-d="1">${R.lnI+1<units.length?'Next '+V.u+' ›':'Finish'}</button></div>`;
+ if(S.set.autoRead&&!R.lnDeep)setTimeout(()=>{const b=stage().querySelector('.spk');if(b&&R&&R.method==='listen')b.click()},250)};
 /* match game */
 START.match=()=>{const src=cardList(R.opts).filter(c=>c.f.length<=140&&c.b.length<=120);if(src.length<3){noQs();return}const pairs=shuffle(src).slice(0,5);
  R.mt={pairs,left:shuffle(pairs.map((p,i)=>i)),right:shuffle(pairs.map((p,i)=>i)),sel:null,got:0,t0:Date.now(),miss:0};R.total=pairs.length;R.done=0;drawMatch()};
@@ -1898,6 +1958,14 @@ function rbtCard(c){const e=EX(c),L=LIB[c]||emptyLib(c),R4=rbt40();const n=RBT40
  <div class="list">${RBT40.map(([k,t,h])=>`<div class="exam"><div><div class="nm">${k}. ${esc(t)}</div><div class="meta">at least ${h} hour${h>1?'s':''}</div></div><button class="${R4.done[k]?'chip on':'chip'}" data-act="rbt40" data-k="${k}" aria-pressed="${!!R4.done[k]}">${R4.done[k]?'Done ✓':'Mark done'}</button></div>`).join('')}</div>
  ${inboxNames().length?`<p class="small" style="margin:10px 0 0"><b>${inboxNames().length} course handout(s) saved</b> and waiting. <button class="ghost" data-act="importInbox">Add them now</button></p>`:''}
  <p class="small mute" style="margin:8px 0 0">${canCourse()?'In the course, tap <b>📥 Save handouts</b> to add the lessons\' handouts to this Library. ':''}Plus 2 flex hours, 40 in all. This checklist is only for you; it doesn't count as training.</p></div>`}
+/* Listen & learn buttons */
+ACT.lnDeep=()=>{stopSpeak();R.lnDeep=!R.lnDeep;STEP.listen()};
+ACT.lnOnlyRev=()=>{stopSpeak();R.lnOnlyRev=!R.lnOnlyRev;R.lnI=0;STEP.listen()};
+ACT.lnStar=b=>{const units=lnUnits(),u=units[R.lnI];if(!u)return;const i=+b.dataset.i,id=lnId(u.code,u.k.key,i),rv=lnRev();
+ if(rv[id])delete rv[id];else rv[id]={at:dkey(),title:i<0?u.k.title:((u.k.guide&&u.k.guide.skills&&u.k.guide.skills[i]||{}).skill||u.k.skills[i]||'')};save();STEP.listen()};
+ACT.lnGo=b=>{stopSpeak();const d=+b.dataset.d,units=lnUnits();
+ if(d>0){award(1,'listen');S.listenIdx=(S.listenIdx||0)+1;if(R.lnI+1>=units.length){S.lnPos=0;save();doneScreen('You heard every part','<p>Anything you marked ☆ is on your review list. Turn on “Only my review list” next time to hear just those.</p>','Start over');return}}
+ R.lnI+=d;R.lnDeep=false;save();if(!boundary())STEP.listen()};
 /* Course handouts the course browser saved (with the student's own sign-in) are added to the RBT Library here,
    through the same reading and sorting as "Add files". They stay on this phone. */
 const inboxNames=()=>{try{return window.DSNative&&typeof DSNative.inboxList==='function'?JSON.parse(DSNative.inboxList()):[]}catch(e){return []}};
