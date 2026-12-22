@@ -216,12 +216,16 @@ const spkBtn=(id,label='Listen')=>`<button class="spk" data-act="speak" data-say
    Names, codes, question counts and times from the FTCE website and the FLDOE test structure sheet.
    prep = code used by the official prepPage.asp?test=…; ws = worksheet code; tok = URL parts that belong to this subtest only. */
 /* beta: only these exams are offered (the others stay in the list below for later) */
-/* RBT (testing): the RBT Study app shows only RBT. In FTCE Study it stays hidden until it is turned on
-   by typing RBT in the exam search (stored on this device). */
-const RBT_APP=(()=>{try{return (!!window.DSNative&&typeof DSNative.flavor==='function'&&DSNative.flavor()==='rbt')||/[?&]app=rbt\b/.test(location.search)}catch(e){return false}})();
+/* One app, two tracks: FTCE (any FTCE exams, several at once if the student turns that on) or RBT (RBT only).
+   The student picks on the first screen and can switch in Me; each track keeps its own exams.
+   ?app=rbt or ?app=ftce in the address (and the separate RBT Study build) fix the track. */
+const FORCED_TRACK=(()=>{try{if(window.DSNative&&typeof DSNative.flavor==='function'&&DSNative.flavor()==='rbt')return 'rbt'}catch(e){}
+ const m=location.search.match(/[?&]app=(rbt|ftce)\b/);return m?m[1]:''})();
+const TRACK=FORCED_TRACK||(()=>{try{return localStorage.getItem('track')||''}catch(e){return ''}})();
+const RBT_APP=TRACK==='rbt';
 const APP_NAME=RBT_APP?'RBT Study':'FTCE Study';
-const RBT_ON=RBT_APP||(()=>{try{return localStorage.getItem('rbt:on')==='1'}catch(e){return false}})();
-const ON_EXAMS=RBT_APP?new Set(['RBT']):new Set(['825','826','827','828','083','061',...(RBT_ON?['RBT']:[])]);
+const RBT_ON=RBT_APP;
+const ON_EXAMS=RBT_APP?new Set(['RBT']):new Set(['825','826','827','828','083','061']);
 const EXAMS=[
  ['825','General Knowledge: Essay','General Knowledge','GK','825',['825','CRI_GK'],1,50,{essay:1}],
  ['826','General Knowledge: English Language Skills','General Knowledge','GK','826',['826','GK_ELS'],30,40],
@@ -839,6 +843,11 @@ let obStep=1;
 /* Next on the exam step: at the top and in a bar that stays at the bottom of the screen. It waits for an exam. */
 function obNextRow(cls){const n=S.focus.length;return `<div class="row ${cls}"><button class="big${n?'':' off'}" data-act="obNext" aria-disabled="${!n}">Next</button><span class="small ${n?'':'mute'}">${n?`Chosen: <b>${S.focus.map(c=>EX(c).n).map(esc).join(', ')}</b>`:'Choose at least one exam to continue'}</span></div>`}
 RENDER.onboard=()=>{const v=$('#v-onboard');
+ if(obStep===1&&!TRACK){v.innerHTML=`<div class="card" style="background:var(--p2)"><h1>What are you studying for?</h1><p>Pick one. You can switch later in Me.</p></div>
+  <div class="list" style="margin-top:14px">
+   <button class="exam" data-act="pickTrack" data-t="ftce" style="text-align:left"><div><div class="nm">Florida teacher certification (FTCE)</div><div class="meta">General Knowledge, Professional Education, ESE K–12 and more. Study one exam or several.</div></div></button>
+   <button class="exam" data-act="pickTrack" data-t="rbt" style="text-align:left"><div><div class="nm">Registered Behavior Technician (RBT)</div><div class="meta">The BACB's RBT exam, plus the free 40-hour course from Autism Partnership Foundation.</div></div></button>
+  </div>`;return}
  if(obStep===1){v.innerHTML=`<div class="card" style="background:var(--p2)"><h1>${RBT_APP?'Pass your RBT exam':'Pass your FTCE'}</h1><p>${RBT_APP?'Study the RBT Test Content Outline with built-in guides and practice, and keep the 40-hour course on your phone.':'Pick the exam you\'re preparing for. The app studies only the material you load for that exam, starting with the official FTCE guides.'}</p><p class="small" style="margin:0">New here? ${helpLink('Getting-Started','See how '+APP_NAME+' works')}</p></div>
   <h2 style="margin-top:18px">Which exam are you studying for?</h2>${obNextRow('obtop')}${catalogHTML()}${obNextRow('obbar')}`;return}
  if(obStep===2){const allPre=S.focus.every(hasPre);v.innerHTML=`<h2>${allPre?'Your study material':'Get the official study material'}</h2><p class="mute">${allPre?(S.focus.every(c=>EX(c)&&EX(c).noOfficial)?'Everything you need to start is built in. You can add your own notes and files any time in the Library.':'Everything you need to start is built in. You can add the official FTCE pages and your own files any time in the Library.'):'The app learns each exam from the official FTCE preparation pages: the competencies and skills, how much each one counts, and the official sample questions.'}</p>
@@ -855,8 +864,7 @@ const tog=(k,l,d)=>`<label class="toggle"><span>${l}${d?`<br><span class="small 
 /* ================= exam catalog ================= */
 let catQ='';
 function catalogHTML(){const q=norm(catQ);const list=EXAMS.filter(e=>!q||norm(e.n+' '+e.c).includes(q));
- const rbtSwitch=q==='rbt'&&!RBT_APP?`<div class="card" style="margin-top:10px;background:var(--p2)"><b>RBT study mode (testing)</b><p class="small" style="margin:6px 0">${RBT_ON?'RBT is turned on for this device.':'Adds the RBT exam and the 40-hour course tools. It is still being tested.'}</p><button class="${RBT_ON?'ghost':'big'}" data-act="rbtSwitch">${RBT_ON?'Hide RBT again':'Turn on RBT'}</button></div>`:'';
- return `${rbtSwitch}<div class="card col" style="margin-top:10px">${tog('multi','Study more than one exam at a time','Off: one exam at a time (recommended).')}
+ return `<div class="card col" style="margin-top:10px">${tog('multi','Study more than one exam at a time','Off: one exam at a time (recommended).')}
   <input type="search" id="catSearch" placeholder="Search exams, e.g. Elementary or 083" value="${esc(catQ)}" aria-label="Search exams"></div>
   ${GROUPS.map(g=>{const es=list.filter(e=>e.g===g);if(!es.length)return '';return `<h3 style="margin:16px 0 8px">${g}</h3><div class="list">${es.map(e=>{const on=S.focus.includes(e.c),ld=!!S.exams[e.c];
    return `<div class="exam"><div><div class="nm">${esc(e.n)}</div><div class="meta">Test ${e.c} · ${e.essay&&e.q===1?'1 essay':e.q+' questions'} · ${e.min} min${(e.subs||e.info)?' · '+esc(e.subs||e.info):''}${ld?' · loaded':''}</div></div>
@@ -1155,6 +1163,7 @@ RENDER.me=()=>{const v=$('#v-me');const tt=trickyTypes();const L1=level();
   <div><b>Daily goal</b><div class="row" style="margin-top:6px">${[10,15,20,30,45,60].map(g=>`<button class="chip ${S.set.goal===g?'on':''}" data-act="setGoal" data-g="${g}">${g} min</button>`).join('')}</div></div>
   <div><b>Split into sessions</b><div class="row" style="margin-top:6px">${[1,2,3,4,5,6].map(n=>`<button class="chip ${S.set.splits===n?'on':''}" data-act="setSplits" data-n="${n}" ${S.set.goal/n<3?'disabled':''}>${n}</button>`).join('')}</div></div>
   <div><b>Each session</b><div class="row" style="margin-top:6px">${[['choose','I pick'],['spin','Spin the wheel'],['mix','Mix it up']].map(([k,l])=>`<button class="chip ${S.set.how===k?'on':''}" data-act="setHow" data-k="${k}">${l}</button>`).join('')}</div></div>
+  ${FORCED_TRACK?'':`<div><b>What you're studying</b> <span class="small mute">${RBT_APP?'RBT':'FTCE'}</span><br><button class="ghost" data-act="pickTrack" data-t="${RBT_APP?'ftce':'rbt'}" style="margin-top:6px">Switch to ${RBT_APP?'FTCE':'RBT'}</button><p class="small mute" style="margin:4px 0 0">Each one keeps its own exams and progress.</p></div>`}
   <div><b>Read-aloud speed</b> <span class="small mute" id="rateV">${rateTxt()}</span><input type="range" min="0.5" max="2" step="0.05" value="${S.set.rate}" data-set="rate" aria-label="Read-aloud speed" style="padding:0"></div></div>
  ${ON_WEB?`<div class="card" style="margin-top:12px"><h3>${aiBadge} AI</h3><p class="small" style="margin:0">${helpLink('AI-Help','What AI does')}</p>
   ${webAiCfg().key?`<p class="small"><b>Using your own ${({gemini:'Google Gemini',claude:'Anthropic Claude',openai:'OpenAI'})[webAiCfg().p||'gemini']} key.</b> Remove it to go back to the free beta AI.</p>`:`<p class="small" id="aiFree"><b>Free beta AI:</b> checking…</p>`}
@@ -1987,6 +1996,12 @@ function rbtCard(c){const e=EX(c),L=LIB[c]||emptyLib(c),R4=rbt40();const n=RBT40
  ${inboxNames().length?`<p class="small" style="margin:10px 0 0"><b>${inboxNames().length} course handout(s) saved</b> and waiting. <button class="ghost" data-act="importInbox">Add them now</button></p>`:''}
  <p class="small mute" style="margin:8px 0 0">${canCourse()?'In the course, tap <b>📥 Save handouts</b> to add the lessons\' handouts to this Library. ':''}Plus 2 flex hours, 40 in all. This checklist is only for you; it doesn't count as training.</p></div>`}
 ACT.rateCycle=()=>{const r=S.set.rate;setRate(RATES.find(x=>x>r+.001)||RATES[0])};
+/* switching tracks: remember this track's exams, bring back the other track's, and start fresh in it */
+ACT.pickTrack=b=>{const t=b.dataset.t==='rbt'?'rbt':'ftce',from=TRACK||'ftce';
+ S.focusBy=S.focusBy||{};S.focusBy[from]=S.focus.slice();
+ const back=(S.focusBy[t]||[]).filter(c=>t==='rbt'?c==='RBT':c!=='RBT');S.focus=back;save();
+ try{localStorage.setItem('track',t)}catch(e){}
+ location.href=location.pathname+location.hash};
 /* Listen & learn buttons */
 ACT.lnDeep=()=>{stopSpeak();R.lnDeep=!R.lnDeep;STEP.listen()};
 ACT.lnOnlyRev=()=>{stopSpeak();R.lnOnlyRev=!R.lnOnlyRev;R.lnI=0;STEP.listen()};
@@ -2017,10 +2032,14 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 setTimeout(importInbox,2500);
 ACT.openCourse=()=>{try{DSNative.openCourse(RBT_COURSE)}catch(e){open(RBT_COURSE,'_blank','noopener')}};
 ACT.rbt40=b=>{const R4=rbt40(),k=b.dataset.k;R4.done[k]=!R4.done[k];if(!R4.start&&R4.done[k])R4.start=dkey();save();RENDER[cur]()};
-ACT.rbtSwitch=()=>{try{if(RBT_ON){localStorage.removeItem('rbt:on');S.focus=S.focus.filter(c=>c!=='RBT');save()}else localStorage.setItem('rbt:on','1')}catch(e){}location.reload()};
 if(RBT_APP){document.title='RBT Study';const lg=document.querySelector('header .logo');if(lg)lg.innerHTML='RBT <b>Study</b>'}
 
 /* ================= start ================= */
+if(!TRACK&&S.focus&&S.focus.length){try{localStorage.setItem('track',S.focus.every(c=>c==='RBT')?'rbt':'ftce')}catch(e){}
+ if(S.focus.every(c=>c==='RBT'))location.reload()}
+if(TRACK&&S.focus.some(c=>!ON_EXAMS.has(c))){S.focus=S.focus.filter(c=>ON_EXAMS.has(c));save()}
+/* RBT has one exam: select it by itself */
+if(RBT_APP&&!S.focus.includes('RBT')&&S.onboarded)setTimeout(()=>{try{pickExam('RBT')}catch(e){}},0);
 (async()=>{setTimeout(crashCheck,1200);if(ON_WEB&&location.hash==='#import'&&window.opener){try{window.opener.postMessage({type:'ftce-ready'},'*')}catch(e){}}
  await migrate();S.focus=S.focus.filter(c=>EX(c));await Promise.all(Object.keys(S.exams).filter(c=>EX(c)).map(loadLib));applyFreeze();checkAch(true);
  /* the app opens on Home. Everyone is asked once whether they want the walkthrough; new students choose their exam after it (or after skipping it). */
