@@ -688,7 +688,7 @@ async function aiJSON(prompt){const t=await aiText(prompt);const s=t.indexOf('{'
 
 /* ================= read aloud ================= */
 let tts=null,ttsTried=false,speaking=null;
-async function speak(text,btn){text=String(text).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();if(!text)return;
+async function speak(text,btn){text=String(text).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();if(!text)return;lastSay={text,btn};
  if(speaking&&speaking===btn){stopSpeak();return}stopSpeak();speaking=btn;btn&&btn.classList.add('on');
  const end=()=>{if(speaking===btn){btn&&btn.classList.remove('on');speaking=null}};
  try{
@@ -698,6 +698,15 @@ async function speak(text,btn){text=String(text).replace(/<[^>]+>/g,' ').replace
   if('speechSynthesis' in window){const u=new SpeechSynthesisUtterance(text);u.rate=S.set.rate;u.onend=end;u.onerror=end;speechSynthesis.speak(u);return}
   toast('Read aloud is not available in this browser.');end()}catch(e){end();if(e&&e.code&&e.code!=='viewer_stopped')toast('Could not read aloud right now.')}}
 function stopSpeak(){try{tts&&tts.stop()}catch(e){}try{window.DSNative&&window.DSNative.stopSpeak&&window.DSNative.stopSpeak()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}if(speaking&&speaking.classList)speaking.classList.remove('on');speaking=null}
+/* reading speed: a button wherever the app reads aloud; changing it while reading restarts at the new speed */
+let lastSay=null;
+const RATES=[0.75,0.9,1,1.15,1.3,1.5,1.75,2];
+const rateTxt=()=>(Math.round(S.set.rate*100)/100)+'×';
+const speedChip=()=>`<button class="chip" data-act="rateCycle" aria-label="Reading speed ${rateTxt()}. Tap to change">🔊 ${rateTxt()}</button>`;
+function setRate(r){S.set.rate=Math.round(Math.max(.5,Math.min(2,r))*100)/100;save();
+ $$('[data-act="rateCycle"]').forEach(b=>{b.textContent='🔊 '+rateTxt();b.setAttribute('aria-label','Reading speed '+rateTxt()+'. Tap to change')});
+ const v=$('#rateV');if(v)v.textContent=rateTxt();const rg=$('input[data-set="rate"]');if(rg)rg.value=S.set.rate;
+ if(speaking&&lastSay&&lastSay.btn===speaking){const {text,btn}=lastSay;stopSpeak();setTimeout(()=>speak(text,btn),120)}}
 const SAY={};let sayN=0;const sayId=t=>{const id='s'+(++sayN);SAY[id]=t;return id};
 const qSpeech=q=>(q.dir?'Directions: '+q.dir+' ':'')+q.q.replace(/_{3,}/g,' blank ').replace(/\[\[(.+?)\]\]/g,'$1')+'. '+q.ch.map((c,i)=>`${LET[i]}. ${c}`).join('. ');
 /* the best explanation we have for a question: the source's own, or one written by AI (shown with an AI badge) */
@@ -981,7 +990,7 @@ RENDER.comp=()=>{const {code,key}=compCtx;const e=EX(code),c=findComp(code,key)|
  const g=c.guide;const head=`${unitTag(e,c)}${c.title}`;const est=estQs(e,c);const ctools=c.num?toolsOf(code).filter(T=>T.comp===c.num):[];
  const ai=S.ai[`${code}|${key}|explain`],tr=S.ai[`${code}|${key}|tricky`];
  $('#v-comp').innerHTML=`<div class="row"><button class="ghost" data-act="nav" data-v="learn">Back</button><span class="small mute">${esc(e.n)}</span></div>
- <h2 style="margin-top:12px">${esc(head)}</h2><div class="row">${c.w?`<span class="badge b-coach">About ${c.w}% of the ${e.subs?'subtest':'test'}${est?` · ~${est} questions`:''}</span>`:''}${c.src?kbadge(L.sources.find(s=>s.id===c.src)?.kind||'official'):''}${spkBtn(sayId(head+'. '+(c.w?`About ${c.w} percent of the test. `:'')+VOC(e).Ss+' tested: '+c.skills.join('. ')),'Listen')}</div>
+ <h2 style="margin-top:12px">${esc(head)}</h2><div class="row">${c.w?`<span class="badge b-coach">About ${c.w}% of the ${e.subs?'subtest':'test'}${est?` · ~${est} questions`:''}</span>`:''}${c.src?kbadge(L.sources.find(s=>s.id===c.src)?.kind||'official'):''}${spkBtn(sayId(head+'. '+(c.w?`About ${c.w} percent of the test. `:'')+VOC(e).Ss+' tested: '+c.skills.join('. ')),'Listen')}${speedChip()}</div>
  <div class="row" style="margin-top:10px;gap:6px">${[['ct-tested','What is tested'],['ct-guide','Study guide'],...(ctools.length?[['ct-tools','Problem types']]:[]),['ct-tricky','Tricky questions'],['ct-review','Review'],['ct-worked','Worked examples'],['ct-check','Check yourself']].map(([id,l])=>`<a class="chip" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="#${id}" data-act="jump" data-to="${id}">${l}</a>`).join('')}</div>
 
  <h3 id="ct-tested" style="margin-top:20px">What the exam tests</h3>
@@ -1128,7 +1137,7 @@ RENDER.me=()=>{const v=$('#v-me');const tt=trickyTypes();const L1=level();
   <div><b>Daily goal</b><div class="row" style="margin-top:6px">${[10,15,20,30,45,60].map(g=>`<button class="chip ${S.set.goal===g?'on':''}" data-act="setGoal" data-g="${g}">${g} min</button>`).join('')}</div></div>
   <div><b>Split into sessions</b><div class="row" style="margin-top:6px">${[1,2,3,4,5,6].map(n=>`<button class="chip ${S.set.splits===n?'on':''}" data-act="setSplits" data-n="${n}" ${S.set.goal/n<3?'disabled':''}>${n}</button>`).join('')}</div></div>
   <div><b>Each session</b><div class="row" style="margin-top:6px">${[['choose','I pick'],['spin','Spin the wheel'],['mix','Mix it up']].map(([k,l])=>`<button class="chip ${S.set.how===k?'on':''}" data-act="setHow" data-k="${k}">${l}</button>`).join('')}</div></div>
-  <div><b>Read-aloud speed</b> <span class="small mute" id="rateV">${S.set.rate}x</span><input type="range" min="0.7" max="1.5" step="0.1" value="${S.set.rate}" data-set="rate" aria-label="Read-aloud speed" style="padding:0"></div></div>
+  <div><b>Read-aloud speed</b> <span class="small mute" id="rateV">${rateTxt()}</span><input type="range" min="0.5" max="2" step="0.05" value="${S.set.rate}" data-set="rate" aria-label="Read-aloud speed" style="padding:0"></div></div>
  ${ON_WEB?`<div class="card" style="margin-top:12px"><h3>${aiBadge} AI</h3><p class="small" style="margin:0">${helpLink('AI-Help','What AI does')}</p>
   ${webAiCfg().key?`<p class="small"><b>Using your own ${({gemini:'Google Gemini',claude:'Anthropic Claude',openai:'OpenAI'})[webAiCfg().p||'gemini']} key.</b> Remove it to go back to the free beta AI.</p>`:`<p class="small" id="aiFree"><b>Free beta AI:</b> checking…</p>`}
   <p class="small mute">Free beta AI runs on Google Gemini's free tier, where Google may review what is sent to improve its products. Don't add files with personal information. Each device gets a daily amount.</p>
@@ -1147,7 +1156,7 @@ RENDER.me=()=>{const v=$('#v-me');const tt=trickyTypes();const L1=level();
 /* ================= the study runner ================= */
 let R=null,lastAct=Date.now();
 ['pointerdown','keydown','input','scroll','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now();if(R&&R.idle){R.idle=false;const i=$('#idle');if(i)i.hidden=true}},{passive:true}));
-function runShell(title){$('#v-run').innerHTML=`<div class="runbar"><span class="badge" id="runMode">${esc(title)}</span><button class="chip ${S.set.strat?'on':''}" data-act="toggleStrat" id="stratChip">Strategy ${S.set.strat?'on':'off'}</button><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd166" d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg><span id="runPts">0</span></span><span class="t" id="runTime"${R&&(R.timed||R.method==='sim')?'':' hidden'}></span></div><div class="prog"><i id="runProg"></i></div><p class="idle" id="idle" hidden>Paused while you were away. Tap anywhere to keep going.</p><div id="stage"></div><div class="row" style="margin-top:16px"><button class="ghost" data-act="endRun">End</button></div>`}
+function runShell(title){$('#v-run').innerHTML=`<div class="runbar"><span class="badge" id="runMode">${esc(title)}</span>${speedChip()}<button class="chip ${S.set.strat?'on':''}" data-act="toggleStrat" id="stratChip">Strategy ${S.set.strat?'on':'off'}</button><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd166" d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg><span id="runPts">0</span></span><span class="t" id="runTime"${R&&(R.timed||R.method==='sim')?'':' hidden'}></span></div><div class="prog"><i id="runProg"></i></div><p class="idle" id="idle" hidden>Paused while you were away. Tap anywhere to keep going.</p><div id="stage"></div><div class="row" style="margin-top:16px"><button class="ghost" data-act="endRun">End</button></div>`}
 const stage=()=>$('#stage');
 function startRun(method,opts={}){if(!S.focus.length){show('exams');return}
  R={method,opts,secs:0,acc:0,pts:0,answered:0,right:0,len:opts.len||0,timed:typeof opts.len==='number'&&opts.len>0,list:opts.list||[method],seg:0,segStart:0,ended:false,seen:new Set()};
@@ -1901,7 +1910,7 @@ ACT.restore=()=>{try{const j=JSON.parse($('#bkIn').value);if(!j||!j.set)throw 0;
 ACT.reset=async b=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to erase everything';return}for(const c of Object.keys(S.exams))await kvSet('lib:'+c,null);Object.keys(LIB).forEach(k=>delete LIB[k]);S=fresh();save();obStep=1;show('onboard')};
 
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset&&t.dataset.set){const k=t.dataset.set;S.set[k]=t.type==='checkbox'?t.checked:+t.value;if(k==='multi'&&!S.set.multi&&S.focus.length>1)S.focus=[S.focus[0]];save();syncNative();if(k==='rate'){const r=$('#rateV');if(r)r.textContent=S.set.rate+'x';return}if(['multi','useMine','useAI'].includes(k))RENDER[cur]();header();return}
+ if(t.dataset&&t.dataset.set){const k=t.dataset.set;S.set[k]=t.type==='checkbox'?t.checked:+t.value;if(k==='multi'&&!S.set.multi&&S.focus.length>1)S.focus=[S.focus[0]];save();syncNative();if(k==='rate'){setRate(S.set.rate);return}if(['multi','useMine','useAI'].includes(k))RENDER[cur]();header();return}
  if(t.id==='pComp')pickComp=t.value});
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='catSearch'){catQ=t.value;const pos=t.selectionStart;RENDER[cur]();const n=$('#catSearch');if(n){n.focus();n.setSelectionRange(pos,pos)}}
@@ -1958,6 +1967,7 @@ function rbtCard(c){const e=EX(c),L=LIB[c]||emptyLib(c),R4=rbt40();const n=RBT40
  <div class="list">${RBT40.map(([k,t,h])=>`<div class="exam"><div><div class="nm">${k}. ${esc(t)}</div><div class="meta">at least ${h} hour${h>1?'s':''}</div></div><button class="${R4.done[k]?'chip on':'chip'}" data-act="rbt40" data-k="${k}" aria-pressed="${!!R4.done[k]}">${R4.done[k]?'Done ✓':'Mark done'}</button></div>`).join('')}</div>
  ${inboxNames().length?`<p class="small" style="margin:10px 0 0"><b>${inboxNames().length} course handout(s) saved</b> and waiting. <button class="ghost" data-act="importInbox">Add them now</button></p>`:''}
  <p class="small mute" style="margin:8px 0 0">${canCourse()?'In the course, tap <b>📥 Save handouts</b> to add the lessons\' handouts to this Library. ':''}Plus 2 flex hours, 40 in all. This checklist is only for you; it doesn't count as training.</p></div>`}
+ACT.rateCycle=()=>{const r=S.set.rate;setRate(RATES.find(x=>x>r+.001)||RATES[0])};
 /* Listen & learn buttons */
 ACT.lnDeep=()=>{stopSpeak();R.lnDeep=!R.lnDeep;STEP.listen()};
 ACT.lnOnlyRev=()=>{stopSpeak();R.lnOnlyRev=!R.lnOnlyRev;R.lnI=0;STEP.listen()};
