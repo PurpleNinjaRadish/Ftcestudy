@@ -107,7 +107,7 @@ class StudyTimeActivity : Activity() {
             return java.io.File(inbox(), name).takeIf { it.isFile }
         }
         @JavascriptInterface
-        fun inboxList(): String = org.json.JSONArray((inbox().listFiles()?.filter { it.isFile }?.map { it.name }?.sorted() ?: emptyList())).toString()
+        fun inboxList(): String = org.json.JSONArray(inbox().listFiles()?.filter { it.isFile }?.map { it.name }?.sorted() ?: emptyList<String>()).toString()
         @JavascriptInterface
         fun inboxRead(name: String): String = inboxFile(name)?.let { android.util.Base64.encodeToString(it.readBytes(), android.util.Base64.NO_WRAP) } ?: ""
         @JavascriptInterface
