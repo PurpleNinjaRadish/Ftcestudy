@@ -425,6 +425,23 @@ function applyPre(L,c){const P=PRE.exams[c];if(!P)return;const keyOf=n=>compKey(
  L.comps.sort((a,b)=>(a.num||99)-(b.num||99));
  L.sources=L.sources.filter(s=>s.id!=='pre');L.sources.unshift({id:'pre',name:'Built-in study pack',url:'',kind:'ai',pre:1,added:dkey(),n:{q:P.qs.length,c:0,b:0,k:0,comps:P.comps.length}});
  L.preV=PRE.v}
+/* When the built-in pack renames a part of an exam (RBT "Data Collection and Graphing (A)" became "Data Collection and
+   Graphing"), the old built-in part is removed and everything tied to it moves to the new part with the same number:
+   the student's passages, cards and questions, progress, "reviewed" marks and Listen & learn review marks.
+   Parts the student loaded from official pages (not built in) are never removed. Returns true if anything changed. */
+function tidyPre(L,c){const P=PRE.exams[c];if(!P)return false;
+ const keep=new Set(P.comps.map(x=>compKey(x.title))),byNum={};P.comps.forEach(x=>byNum[x.num]=compKey(x.title));
+ const gone=L.comps.filter(x=>(x.src==='pre'||x.preSkills)&&!keep.has(x.key)&&x.num&&byNum[x.num]);
+ if(!gone.length)return false;
+ const map={};gone.forEach(x=>map[x.key]=byNum[x.num]);
+ L.comps=L.comps.filter(x=>!map[x.key]);
+ for(const kind of ['qs','cards','blanks','chunks'])for(const x of L[kind]||[])if(map[x.comp])x.comp=map[x.comp];
+ for(const [o,n] of Object.entries(map)){
+  const a=c+'|'+o,b=c+'|'+n;
+  if(S.cst&&S.cst[a]){const A=S.cst[a],B=S.cst[b]||{};S.cst[b]={...A,...B,a:(A.a||0)+(B.a||0),c:(A.c||0)+(B.c||0)};delete S.cst[a]}
+  if(S.reviewed&&S.reviewed[a]){S.reviewed[b]=S.reviewed[b]||S.reviewed[a];delete S.reviewed[a]}
+  if(S.lnRev)for(const id of Object.keys(S.lnRev))if(id.startsWith(a+'|')){S.lnRev[b+id.slice(a.length)]=S.lnRev[id];delete S.lnRev[id]}}
+ save();return true}
 const emptyLib=c=>({code:c,v:2,sources:[],comps:[],qs:[],cards:[],blanks:[],chunks:[]});
 async function loadLib(c){if(!LIB[c]){const L=(await kvGet('lib:'+c))||emptyLib(c);
   if((L.v||1)<2){/* remove flashcards and fill-in questions that version 1 built out of question pages */const before=L.cards.length+L.qs.length;
@@ -432,6 +449,7 @@ async function loadLib(c){if(!LIB[c]){const L=(await kvGet('lib:'+c))||emptyLib(
    L.blanks=L.blanks.filter(x=>!(x.kind==='official'&&/\bQuestion \d+|Correct Response|DIRECTIONS|Choose an answer/i.test(x.from||x.t)));L.chunks=L.chunks.filter(x=>!(x.kind==='official'&&/Correct Response|Choose an answer/i.test(x.t)));
    if(L.sources.some(s=>s.kind==='official')&&before!==L.cards.length+L.qs.length)L.refresh=1;L.v=2;kvSet('lib:'+c,L)}
   if(hasPre(c)&&L.preV!==PRE.v&&!L.preOff){applyPre(L,c);kvSet('lib:'+c,L)}
+  if(hasPre(c)&&!L.preOff&&tidyPre(L,c))kvSet('lib:'+c,L)
   LIB[c]=L}return LIB[c]}
 async function saveLib(c){await kvSet('lib:'+c,LIB[c]);syncNative()}
 const focusLibs=()=>S.focus.map(c=>LIB[c]).filter(Boolean);
@@ -1342,7 +1360,8 @@ function lnExtras(code,comp){
  return byTask}
 const lnId=(code,key,i)=>`${code}|${key}|${i}`;
 const lnRev=()=>S.lnRev=S.lnRev||{};
-function lnUnits(){const out=[];for(const code of S.focus){const e=EX(code);for(const k of compsOf(code)){
+function lnUnits(){const out=[];for(const code of S.focus){const e=EX(code),nums=new Set();for(const k of compsOf(code)){
+  if(k.num){if(nums.has(k.num))continue;nums.add(k.num)}
   if(R.opts.comp!=null&&R.opts.comp!==undefined&&(k.key!==R.opts.comp||(R.opts.code&&R.opts.code!==code)))continue;
   out.push({code,e,k})}}
  if(R.lnOnlyRev){const rv=lnRev();return out.filter(u=>Object.keys(rv).some(id=>id.startsWith(u.code+'|'+u.k.key+'|')))}
