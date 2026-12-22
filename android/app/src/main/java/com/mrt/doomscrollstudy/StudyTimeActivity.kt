@@ -5,7 +5,10 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.net.Uri
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONObject
@@ -21,6 +24,9 @@ class StudyTimeActivity : Activity() {
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    /** The page's pending "Add files" request (Library), answered when the picker closes. */
+    private var pickCallback: ValueCallback<Array<Uri>>? = null
+    private val PICK_FILES = 4211
 
     companion object {
         // Only official FTCE / Florida DOE pages can be downloaded through the bridge.
@@ -40,6 +46,21 @@ class StudyTimeActivity : Activity() {
             settings.databaseEnabled = true
             settings.allowFileAccess = true
             webViewClient = WebViewClient()
+            // Without this, the page's file buttons (Library > Add files, loading saved pages) do nothing on Android.
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                    pickCallback?.onReceiveValue(null)
+                    pickCallback = cb
+                    val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"   // the page checks the file type itself (PDF, Word, text, web pages, CSV)
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    }
+                    return try { startActivityForResult(i, PICK_FILES); true } catch (_: Exception) {
+                        pickCallback = null; cb.onReceiveValue(null); false
+                    }
+                }
+            }
             setBackgroundColor(Ui.BG)
             addJavascriptInterface(Bridge(store), "DSNative")
             loadUrl("file:///android_asset/index.html")
@@ -49,6 +70,19 @@ class StudyTimeActivity : Activity() {
     }
 
     override fun onDestroy() { tts?.shutdown(); super.onDestroy() }
+
+    @Deprecated("Activity result for the file picker")
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (req != PICK_FILES) return
+        val cb = pickCallback ?: return
+        pickCallback = null
+        if (res != RESULT_OK || data == null) { cb.onReceiveValue(null); return }
+        val uris = ArrayList<Uri>()
+        data.clipData?.let { clip -> for (k in 0 until clip.itemCount) uris.add(clip.getItemAt(k).uri) }
+        if (uris.isEmpty()) data.data?.let { uris.add(it) }
+        cb.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
+    }
 
     private fun reply(fn: String, id: String, ok: Boolean, text: String) = runOnUiThread {
         web.evaluateJavascript("window.$fn(${JSONObject.quote(id)},$ok,${JSONObject.quote(text)})", null)

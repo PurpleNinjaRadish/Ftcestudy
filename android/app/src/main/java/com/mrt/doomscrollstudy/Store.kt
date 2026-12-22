@@ -114,7 +114,7 @@ class Store(ctx: Context) {
         get() = p.getString("aiModel", "") ?: ""
         set(v) = p.edit().putString("aiModel", v).apply()
     var grade: String
-        get() = p.getString("grade", if (BuildConfig.FAMILY) "5" else "FTCE") ?: ""
+        get() = p.getString("grade", if (BuildConfig.FAMILY) "5" else if (BuildConfig.FLAVOR == "rbt") "RBT" else "FTCE") ?: ""
         set(v) = p.edit().putString("grade", v).apply()
 
     var pinHash: String

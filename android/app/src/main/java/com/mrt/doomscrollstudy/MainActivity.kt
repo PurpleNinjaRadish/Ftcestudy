@@ -277,7 +277,7 @@ class MainActivity : Activity() {
         val c = Ui.card(this)
         c.addView(Ui.text(this, if (family) "Assignments" else "AI practice from your notes", 20f, true))
         c.addView(Ui.text(this, if (family) "Add what the school or you assigned. AI writes practice questions at the student's grade level. Practice uses the assignments that are turned on."
-            else "Paste notes or snap a page, and AI writes FTCE-style questions from it.", 14f, color = Ui.MUTE))
+            else "Paste notes or snap a page, and AI writes exam-style questions from it.", 14f, color = Ui.MUTE))
         store.assignments().forEach { a ->
             val row = Ui.card(this).apply { background = Ui.round(this@MainActivity, Ui.DEEP, 14) }
             row.addView(Ui.text(this, "${a.title}  ·  ${a.questions.size} questions", 16f, true, if (a.active) Ui.INK else Ui.MUTE))

@@ -131,7 +131,7 @@ object Report {
      */
     fun send(payload: JSONObject, readTimeoutMs: Int = 40000): JSONObject {
         val cfg = try { JSONObject(get("$CONFIG_URL?t=${System.currentTimeMillis()}")) }
-            catch (e: Exception) { return JSONObject().put("ok", false).put("error", "Could not reach the FTCE Study beta service. Check your connection and try again.") }
+            catch (e: Exception) { return JSONObject().put("ok", false).put("error", "Could not reach the $APP_NAME beta service. Check your connection and try again.") }
         val relay = cfg.optString("relay").trim()
         if (relay.isEmpty()) return JSONObject().put("ok", false).put("noRelay", true)
         val u = URL(relay)
@@ -154,7 +154,7 @@ object Report {
             code = c.responseCode
         }
         val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        return try { JSONObject(text) } catch (e: Exception) { JSONObject().put("ok", false).put("error", "The FTCE Study beta service answered $code. Try again in a minute.") }
+        return try { JSONObject(text) } catch (e: Exception) { JSONObject().put("ok", false).put("error", "The $APP_NAME beta service answered $code. Try again in a minute.") }
     }
 
     private fun get(url: String): String {

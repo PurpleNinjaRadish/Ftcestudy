@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FTCE Study</title>
-<meta name="claude:search" content="A study app for the Florida Teacher Certification Examinations (FTCE). Learners pick their exam from the full list of FTCE tests, load official FTCE guides and their own files, then review each competency and practice with questions, games, timed simulations and a test-strategy coach, with read-aloud on everything. Teal and coral app with daily goals, streaks and badges, similar to a Duolingo-style exam prep app.">
+<meta name="claude:search" content="A study app for certification exams, starting with the Florida Teacher Certification Examinations (FTCE). Learners pick their exam, load official guides and their own files, then review each competency and practice with questions, games, timed simulations and a test-strategy coach, with read-aloud on everything. Teal and coral app with daily goals, streaks and badges, similar to a Duolingo-style exam prep app.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -219,6 +219,7 @@ const spkBtn=(id,label='Listen')=>`<button class="spk" data-act="speak" data-say
 /* RBT (testing): the RBT Study app shows only RBT. In FTCE Study it stays hidden until it is turned on
    by typing RBT in the exam search (stored on this device). */
 const RBT_APP=(()=>{try{return (!!window.DSNative&&typeof DSNative.flavor==='function'&&DSNative.flavor()==='rbt')||/[?&]app=rbt\b/.test(location.search)}catch(e){return false}})();
+const APP_NAME=RBT_APP?'RBT Study':'FTCE Study';
 const RBT_ON=RBT_APP||(()=>{try{return localStorage.getItem('rbt:on')==='1'}catch(e){return false}})();
 const ON_EXAMS=RBT_APP?new Set(['RBT']):new Set(['825','826','827','828','083','061',...(RBT_ON?['RBT']:[])]);
 const EXAMS=[
@@ -243,13 +244,16 @@ const EXAMS=[
  ['FELE','Florida Educational Leadership Examination (FELE)','Leadership (FELE)','FELE4','',[],100,180,{essay:1,subs:'4 subtests: two multiple-choice, two written'}],
  ['RBT','Registered Behavior Technician (RBT)','Behavior Analysis (RBT)','RBT','',[],85,90,{noOfficial:1,subs:'75 scored + 10 unscored',
   full:'BACB Registered Behavior Technician (RBT) certification exam, based on the RBT Test Content Outline (3rd ed.) and the RBT Ethics Code (2.0)',
-  short:'BACB RBT Test Content Outline (3rd ed.) for the RBT exam',style:'the RBT exam'}]
+  short:'BACB RBT Test Content Outline (3rd ed.) for the RBT exam',style:'the RBT exam',org:'The BACB',outline:'RBT Test Content Outline (3rd ed.)'}]
 ].map(([c,n,g,prep,ws,tok,q,min,x])=>({c,n,g:g||'Subject Area',prep:prep||c,ws:ws===undefined||ws===0?c:ws,tok:tok||[],q:q||80,min:min||150,...(x||{})})).filter(e=>ON_EXAMS.has(e.c));
 const EX=c=>EXAMS.find(e=>e.c===c);
 const GROUPS=['General Knowledge','Professional Education','Subject Area','Leadership (FELE)','Behavior Analysis (RBT)'];
 /* how AI prompts name an exam */
 const examFull=e=>e.full||'Florida Teacher Certification Examination '+e.n+' (test '+e.c+')';
 const examShort=e=>e.short||`FTCE ${e.n} (test ${e.c})`;
+/* who sets an exam's content, and what its official outline is called (FTCE unless the exam says otherwise) */
+const orgOf=e=>(e&&e.org)||'FTCE';
+const outlineOf=e=>(e&&e.outline)||'FTCE competencies and skills';
 const OFFICIAL_HOST='https://fl.nesinc.com';
 const prepUrl=e=>`${OFFICIAL_HOST}/prepPage.asp?test=${e.prep}`;
 const wsUrl=e=>e.ws?`${OFFICIAL_HOST}/Worksheets/FL${e.ws}_FrameworkWorksheet.html`:'';
@@ -412,7 +416,7 @@ function applyPre(L,c){const P=PRE.exams[c];if(!P)return;const keyOf=n=>compKey(
   else{if(!ex.w)ex.w=pc.w;if(!ex.num)ex.num=pc.num;if(!ex.skills.length||ex.preSkills){ex.skills=pc.skills.slice();ex.preSkills=1}}
   if(!ex.guide||ex.guide.pre)ex.guide={...pc.guide,pre:1}}
  L.comps.sort((a,b)=>(a.num||99)-(b.num||99));
- L.sources=L.sources.filter(s=>s.id!=='pre');L.sources.unshift({id:'pre',name:'FTCE Study built-in pack',url:'',kind:'ai',pre:1,added:dkey(),n:{q:P.qs.length,c:0,b:0,k:0,comps:P.comps.length}});
+ L.sources=L.sources.filter(s=>s.id!=='pre');L.sources.unshift({id:'pre',name:'Built-in study pack',url:'',kind:'ai',pre:1,added:dkey(),n:{q:P.qs.length,c:0,b:0,k:0,comps:P.comps.length}});
  L.preV=PRE.v}
 const emptyLib=c=>({code:c,v:2,sources:[],comps:[],qs:[],cards:[],blanks:[],chunks:[]});
 async function loadLib(c){if(!LIB[c]){const L=(await kvGet('lib:'+c))||emptyLib(c);
@@ -693,7 +697,7 @@ const qSpeech=q=>(q.dir?'Directions: '+q.dir+' ':'')+q.q.replace(/_{3,}/g,' blan
 const qExp=q=>q.exp?{t:q.exp,ai:false}:q.aiExp?{t:q.aiExp,ai:true}:null;
 
 /* ================= sync questions to Doomscroll mode (in the app) ================= */
-function deckJSON(){const qs=pool('qs').filter(q=>!q.gen||q.kind!=='official').slice(0,600);return JSON.stringify({format:'doomscroll-deck-v1',name:'FTCE Study '+S.focus.join('+'),questions:qs.filter(q=>!q.pid).map(q=>({id:q.id,q:q.q.replace(/\[\[(.+?)\]\]/g,'$1'),choices:q.ch,answer:q.a,explanation:q.exp||q.aiExp||'',subtest:EX(q.ex)?.n||''}))})}
+function deckJSON(){const qs=pool('qs').filter(q=>!q.gen||q.kind!=='official').slice(0,600);return JSON.stringify({format:'doomscroll-deck-v1',name:APP_NAME+' '+S.focus.join('+'),questions:qs.filter(q=>!q.pid).map(q=>({id:q.id,q:q.q.replace(/\[\[(.+?)\]\]/g,'$1'),choices:q.ch,answer:q.a,explanation:q.exp||q.aiExp||'',subtest:EX(q.ex)?.n||''}))})}
 function syncNative(){if(!IN_APP||!S.focus.length)return false;try{const t=deckJSON();if(window.DSNative)window.DSNative.importDeck(t);else IOS.postMessage({action:'importDeck',id:'deck',payload:t,deck:t});return true}catch(e){return false}}
 
 /* ================= FTCE helper (web version) =================
@@ -747,7 +751,7 @@ function modal(html){$('#mbox').innerHTML=html;$('#modal').hidden=false;const b=
 function closeModal(){$('#modal').hidden=true}
 function sheet(html){$('#sheetIn').innerHTML=html;$('#sheet').hidden=false}
 function closeSheet(){$('#sheet').hidden=true;stopSpeak()}
-const KB={official:['b-off','Official FTCE'],mine:['b-mine','Your material'],ai:['b-ai','AI-generated']};
+const KB={official:['b-off','Official'],mine:['b-mine','Your material'],ai:['b-ai','AI-generated']};
 const kbadge=(k,extra)=>{const b=KB[k]||KB.mine;return `<span class="badge ${b[0]}">${b[1]}${extra?' · '+extra:''}</span>`};
 const aiBadge='<span class="badge b-ai">AI</span>';
 const coachBadge='<span class="badge b-coach">Strategy coach · built in</span>';
@@ -761,7 +765,7 @@ const ACH=[
  ['split','Split Shift','Finish 3 sessions in one day',s=>Object.values(s.days).some(d=>d.sessions>=3)],
  ['st3','3-Day Streak','Study 3 days in a row',s=>s.best>=3],['st7','Week Warrior','7 days in a row',s=>s.best>=7],
  ['st14','Two Weeks Strong','14 days in a row',s=>s.best>=14],['st30','Month of Mastery','30 days in a row',s=>s.best>=30],
- ['official','By the Book','Load official FTCE materials for an exam',s=>!!s.hadOfficial],
+ ['official','By the Book','Load official materials for an exam',s=>!!s.hadOfficial],
  ['explorer','Mode Explorer','Try every way to practice',s=>activeMethods().every(m=>s.used[m.id])],
  ['coach','Coachable','Use the strategy coach 10 times',s=>s.coachUses>=10],
  ['toolbox','Toolbox','Name the right problem type 20 times in Math coach',s=>(s.stats.tools||0)>=20],
@@ -801,7 +805,7 @@ let obStep=1;
 /* Next on the exam step: at the top and in a bar that stays at the bottom of the screen. It waits for an exam. */
 function obNextRow(cls){const n=S.focus.length;return `<div class="row ${cls}"><button class="big${n?'':' off'}" data-act="obNext" aria-disabled="${!n}">Next</button><span class="small ${n?'':'mute'}">${n?`Chosen: <b>${S.focus.map(c=>EX(c).n).map(esc).join(', ')}</b>`:'Choose at least one exam to continue'}</span></div>`}
 RENDER.onboard=()=>{const v=$('#v-onboard');
- if(obStep===1){v.innerHTML=`<div class="card" style="background:var(--p2)"><h1>${RBT_APP?'Pass your RBT exam':'Pass your FTCE'}</h1><p>${RBT_APP?'Study the RBT Test Content Outline with built-in guides and practice, and keep the 40-hour course on your phone.':'Pick the exam you\'re preparing for. The app studies only the material you load for that exam, starting with the official FTCE guides.'}</p><p class="small" style="margin:0">New here? ${helpLink('Getting-Started','See how FTCE Study works')}</p></div>
+ if(obStep===1){v.innerHTML=`<div class="card" style="background:var(--p2)"><h1>${RBT_APP?'Pass your RBT exam':'Pass your FTCE'}</h1><p>${RBT_APP?'Study the RBT Test Content Outline with built-in guides and practice, and keep the 40-hour course on your phone.':'Pick the exam you\'re preparing for. The app studies only the material you load for that exam, starting with the official FTCE guides.'}</p><p class="small" style="margin:0">New here? ${helpLink('Getting-Started','See how '+APP_NAME+' works')}</p></div>
   <h2 style="margin-top:18px">Which exam are you studying for?</h2>${obNextRow('obtop')}${catalogHTML()}${obNextRow('obbar')}`;return}
  if(obStep===2){const allPre=S.focus.every(hasPre);v.innerHTML=`<h2>${allPre?'Your study material':'Get the official study material'}</h2><p class="mute">${allPre?(S.focus.every(c=>EX(c)&&EX(c).noOfficial)?'Everything you need to start is built in. You can add your own notes and files any time in the Library.':'Everything you need to start is built in. You can add the official FTCE pages and your own files any time in the Library.'):'The app learns each exam from the official FTCE preparation pages: the competencies and skills, how much each one counts, and the official sample questions.'}</p>
   <div class="col">${S.focus.map(c=>officialCard(c)).join('')}</div>
@@ -952,11 +956,11 @@ const estQs=(e,c)=>c.w&&!e.subs?Math.max(1,Math.round(c.w/100*e.q)):0;
 RENDER.learn=()=>{const v=$('#v-learn');if(!S.focus.length){v.innerHTML='<div class="card"><p>Pick an exam first.</p><button class="big" data-act="openExams">Choose an exam</button></div>';return}
  v.innerHTML=`<h2>Learn</h2><p class="mute">Each competency is a lesson: what the exam tests, a study guide for every skill, the tricky questions, then questions at the end.</p>`+S.focus.map(c=>{const e=EX(c),cs=[...compsOf(c)].sort((a,b)=>(a.sec||'').localeCompare(b.sec||'')||a.num-b.num);const L=LIB[c];
   const un=L?L.qs.filter(q=>!q.comp&&kindOk(q)).length+L.chunks.filter(x=>!x.comp&&kindOk(x)).length:0;
-  const blueprint=cs.length?`<div class="card" style="margin-top:10px"><b>What's on the exam</b><p class="small mute">Test ${e.c} · ${e.essay&&e.q===1?'1 essay':e.q+' questions'} · ${e.min} minutes${e.subs?' · '+esc(e.subs):''}</p>${cs.map(k=>`<div style="margin:6px 0"><div class="row" style="justify-content:space-between"><span class="small">${k.num?k.num+'. ':''}${esc(k.title)}</span><span class="small" style="color:var(--sun);font-weight:800">${k.w?k.w+'%':''}${estQs(e,k)?` · ~${estQs(e,k)} q`:''}</span></div><div class="bar"><i style="width:${k.w||0}%;background:var(--sun)"></i></div></div>`).join('')}<p class="small mute">Percentages are from the official FTCE competencies and skills. Question counts are estimates.</p></div>`:'';
+  const blueprint=cs.length?`<div class="card" style="margin-top:10px"><b>What's on the exam</b><p class="small mute">Test ${e.c} · ${e.essay&&e.q===1?'1 essay':e.q+' questions'} · ${e.min} minutes${e.subs?' · '+esc(e.subs):''}</p>${cs.map(k=>`<div style="margin:6px 0"><div class="row" style="justify-content:space-between"><span class="small">${k.num?k.num+'. ':''}${esc(k.title)}</span><span class="small" style="color:var(--sun);font-weight:800">${k.w?k.w+'%':''}${estQs(e,k)?` · ~${estQs(e,k)} q`:''}</span></div><div class="bar"><i style="width:${k.w||0}%;background:var(--sun)"></i></div></div>`).join('')}<p class="small mute">Percentages are from the official ${outlineOf(e)}. Question counts are estimates.</p></div>`:'';
   const tk=toolsOf(c);const toolkit=tk.length?`<div class="card" style="margin-top:10px;border:2px solid var(--plum)"><div class="row" style="justify-content:space-between"><b>Math toolkit</b>${aiBadge}</div><p class="small">${tk.length} problem types. For each one: what to look for, what to use, why it works, and a worked example step by step. Every practice question also has hints and a step-by-step solution.</p><div class="row"><button class="big" data-act="openTools" data-c="${c}">Open the math toolkit</button><button data-act="run" data-m="mathcoach" data-c="${c}" data-tool="*">Math coach</button></div></div>`:'';
   return `<h3 style="margin-top:18px">${esc(e.n)}</h3>${blueprint}${toolkit}${cs.length?`<div class="list" style="margin-top:10px">${cs.map((k,i)=>{const a=compAcc(c,k.key),qs=L.qs.filter(q=>q.comp===k.key&&kindOk(q)),qn=qs.length,tk=qs.filter(q=>trickInfo(q).level>=2).length;const sec=k.sec&&(i===0||cs[i-1].sec!==k.sec)?`<p class="small mute" style="margin:10px 0 0">${esc(k.sec)}</p>`:'';
    return `${sec}<button class="comp" data-act="openComp" data-c="${c}" data-k="${esc(k.key)}"><span class="t">${k.num?`Competency ${k.num}: `:''}${esc(k.title)}${S.reviewed[c+'|'+k.key]?' ✓':''}</span><span class="w">${k.w?k.w+'%':''}</span><span class="small mute" style="grid-column:1/-1">${k.skills.length} skills · ${qn} questions${tk?` · <span style="color:var(--coral)">${tk} tricky</span>`:''}${k.guide?' · study guide ready':''} · ${a==null?'not practiced yet':Math.round(a*100)+'% right'}</span><span class="bar"><i style="width:${Math.round((a||0)*100)}%"></i></span></button>`}).join('')}${un?`<button class="comp" data-act="openComp" data-c="${c}" data-k=""><span class="t">Other material (not matched to a competency)</span><span class="small mute" style="grid-column:1/-1">${un} items</span></button>`:''}</div>`
-  :`<div class="card"><p>No competencies yet for this exam. They come from the official FTCE competencies and skills.</p><button class="big" data-act="nav" data-v="lib">Get the official materials</button></div>`}`}).join('')};
+  :`<div class="card"><p>No competencies yet for this exam. They come from the official ${outlineOf(e)}.</p><button class="big" data-act="nav" data-v="lib">Get the official materials</button></div>`}`}).join('')};
 let compCtx=null;
 RENDER.comp=()=>{const {code,key}=compCtx;const e=EX(code),c=findComp(code,key)||{key:'',title:'Other material',skills:[],w:0,num:0};const L=LIB[code];
  S.reviewed[code+'|'+key]=dkey();save();
@@ -974,11 +978,11 @@ RENDER.comp=()=>{const {code,key}=compCtx;const e=EX(code),c=findComp(code,key)|
  <div class="row" style="margin-top:10px;gap:6px">${[['ct-tested','What is tested'],['ct-guide','Study guide'],...(ctools.length?[['ct-tools','Problem types']]:[]),['ct-tricky','Tricky questions'],['ct-review','Review'],['ct-worked','Worked examples'],['ct-check','Check yourself']].map(([id,l])=>`<a class="chip" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="#${id}" data-act="jump" data-to="${id}">${l}</a>`).join('')}</div>
 
  <h3 id="ct-tested" style="margin-top:20px">What the exam tests</h3>
- <div class="card">${c.skills.length?`<p class="small mute">${c.preSkills?'The skills for this competency, summarized in our words from the official FTCE competencies and skills. Load the official pages in the Library for the exact wording.':'The official FTCE skills for this competency.'} Each one can be the subject of a question.</p><ol style="margin:6px 0 0;padding-left:1.3em">${c.skills.map((s,i)=>`<li style="margin:6px 0">${esc(s)}${bySkill[i].q||bySkill[i].p?` <span class="small mute">· ${bySkill[i].q} sample questions${bySkill[i].p?`, ${bySkill[i].p} passages`:''}</span>`:''}</li>`).join('')}</ol>`:'<p class="small mute">The skills list comes from the official competencies and skills worksheet. Load it in the Library.</p>'}
+ <div class="card">${c.skills.length?`<p class="small mute">${c.preSkills?(e&&e.noOfficial?'The tasks for this domain, summarized in our words from the official '+outlineOf(e)+'.':'The skills for this competency, summarized in our words from the official FTCE competencies and skills. Load the official pages in the Library for the exact wording.'):'The official skills for this competency.'} Each one can be the subject of a question.</p><ol style="margin:6px 0 0;padding-left:1.3em">${c.skills.map((s,i)=>`<li style="margin:6px 0">${esc(s)}${bySkill[i].q||bySkill[i].p?` <span class="small mute">· ${bySkill[i].q} sample questions${bySkill[i].p?`, ${bySkill[i].p} passages`:''}</span>`:''}</li>`).join('')}</ol>`:'<p class="small mute">The skills list comes from the official competencies and skills worksheet. Load it in the Library.</p>'}
   ${typeList.length?`<p style="margin-top:10px"><b>How it is asked</b> <span class="small mute">(from the official sample questions)</span></p><div class="row">${typeList.map(x=>`<span class="badge" style="font-size:13px;padding:4px 10px">${esc(x.T.n)} · ${x.n}</span>`).join('')}</div>`:''}</div>
 
  <h3 id="ct-guide" style="margin-top:20px">Study guide ${aiBadge}</h3>
- ${g?guideHTML(c,g):`<div class="card"><p class="small">FTCE lists what is tested but does not publish lessons. An AI study guide explains each skill above: what it means, what you need to know, key terms, and the mistake test questions try to catch. It is marked AI and built from the official skills plus your loaded material.</p>${c.skills.length?`<button class="big" data-act="aiGuide">Build the study guide</button>`:'<p class="small mute">Load the official competencies first.</p>'}<p class="small mute" id="guideMsg"></p></div>`}
+ ${g?guideHTML(c,g):`<div class="card"><p class="small">${orgOf(e)} lists what is tested but does not publish lessons. An AI study guide explains each skill above: what it means, what you need to know, key terms, and the mistake test questions try to catch. It is marked AI and built from the official skills plus your loaded material.</p>${c.skills.length?`<button class="big" data-act="aiGuide">Build the study guide</button>`:'<p class="small mute">Load the official competencies first.</p>'}<p class="small mute" id="guideMsg"></p></div>`}
 
  ${ctools.length?`<h3 id="ct-tools" style="margin-top:20px">Problem types ${aiBadge}</h3><p class="small mute">How to spot each kind of question in this competency, what to use, and why it works.</p><div class="col">${ctools.map(T=>toolCardHTML(T,code)).join('')}</div><button style="margin-top:8px" data-act="openTools" data-c="${code}">Open the full math toolkit</button>`:''}
 
@@ -1073,15 +1077,15 @@ RENDER.practice=()=>{const v=$('#v-practice');if(!S.focus.length){v.innerHTML='<
 let pasteFor=null;
 RENDER.lib=()=>{const v=$('#v-lib');const codes=[...new Set([...S.focus,...Object.keys(S.exams)])];
  if(!codes.length){v.innerHTML='<div class="card"><p>Pick an exam first.</p><button class="big" data-act="openExams">Choose an exam</button></div>';return}
- v.innerHTML=`<h2>Library</h2><p class="mute">Everything is sorted by exam and competency. Official FTCE material is marked ${kbadge('official')}, your own files ${kbadge('mine')}, and AI practice ${kbadge('ai')}.</p>`+
+ v.innerHTML=`<h2>Library</h2><p class="mute">Everything is sorted by exam and competency. Official material is marked ${kbadge('official')}, your own files ${kbadge('mine')}, and AI practice ${kbadge('ai')}.</p>`+
  codes.map(c=>{const e=EX(c),L=LIB[c]||emptyLib(c);return `<h3 style="margin-top:20px">${esc(e?e.n:c)}${S.focus.includes(c)?' <span class="badge">studying</span>':''}</h3>
   ${officialCard(c)}
   <div class="card" style="margin-top:10px"><b>Add your own material</b><p class="small mute">PDF, Word, text, saved web pages (.html), or a question bank (CSV: question,A,B,C,D,answer,explanation). It's indexed into this exam's competencies.</p>
    <div class="row"><button data-act="addFiles" data-c="${c}">Add files</button><button data-act="pasteOpen" data-c="${c}">Paste text</button></div>
-   ${pasteFor===c?`<div class="col" style="margin-top:10px"><input id="pName" placeholder="Name, e.g. My notes on assessment"><textarea id="pText" rows="6" placeholder="Paste notes, a web page's text, or practice questions"></textarea><label class="toggle"><span>This is official FTCE material</span><input type="checkbox" id="pOff"></label><button class="big" data-act="pasteAdd" data-c="${c}">Add text</button></div>`:''}
+   ${pasteFor===c?`<div class="col" style="margin-top:10px"><input id="pName" placeholder="Name, e.g. My notes on assessment"><textarea id="pText" rows="6" placeholder="Paste notes, a web page's text, or practice questions"></textarea><label class="toggle"><span>This is official exam material</span><input type="checkbox" id="pOff"></label><button class="big" data-act="pasteAdd" data-c="${c}">Add text</button></div>`:''}
    <p class="small mute" id="lib-${c}" aria-live="polite"></p></div>
-  ${L.sources.length?`<p class="small mute" style="margin:14px 0 6px">Sources for this exam</p><div class="list">${L.sources.map(s=>`<div class="src"><div class="nm">${esc(s.name)}</div><div class="small mute">${kbadge(s.kind)} ${s.n.q||0} questions · ${s.n.k||0} passages · ${s.n.c||0} cards${s.n.comps?` · ${s.n.comps} competencies`:''}</div><div class="row">${s.kind==='ai'?'':`<button class="ghost" data-act="srcKind" data-c="${c}" data-s="${s.id}">${s.kind==='official'?'Mark as my material':'Mark as official FTCE'}</button>`}<button class="ghost" data-act="srcDel" data-c="${c}" data-s="${s.id}">Delete</button></div></div>`).join('')}</div>`:''}
-  <div class="card" style="margin-top:10px"><b>${aiBadge} AI practice questions</b><p class="small mute">AI writes new FTCE-style questions for one competency, based on its official skills and sample questions. Every one is marked AI.</p>${freeAi()?`<p class="small mute">Without your own AI key, this uses the free beta AI. Don't put personal information in files you add.</p>`:''}
+  ${L.sources.length?`<p class="small mute" style="margin:14px 0 6px">Sources for this exam</p><div class="list">${L.sources.map(s=>`<div class="src"><div class="nm">${esc(s.name)}</div><div class="small mute">${kbadge(s.kind)} ${s.n.q||0} questions · ${s.n.k||0} passages · ${s.n.c||0} cards${s.n.comps?` · ${s.n.comps} competencies`:''}</div><div class="row">${s.kind==='ai'?'':`<button class="ghost" data-act="srcKind" data-c="${c}" data-s="${s.id}">${s.kind==='official'?'Mark as my material':'Mark as official'}</button>`}<button class="ghost" data-act="srcDel" data-c="${c}" data-s="${s.id}">Delete</button></div></div>`).join('')}</div>`:''}
+  <div class="card" style="margin-top:10px"><b>${aiBadge} AI practice questions</b><p class="small mute">AI writes new questions in this exam's style for one competency, based on its official skills and sample questions. Every one is marked AI.</p>${freeAi()?`<p class="small mute">Without your own AI key, this uses the free beta AI. Don't put personal information in files you add.</p>`:''}
    ${L.comps.length?`<div class="row"><select id="aiComp-${c}" style="flex:1 1 220px" aria-label="Competency">${L.comps.map(k=>`<option value="${esc(k.key)}">${k.num?'Competency '+k.num+': ':''}${esc(k.title.slice(0,60))}</option>`).join('')}</select><button data-act="aiGen" data-c="${c}">Generate 8</button></div>`:'<p class="small">Load the official competencies first.</p>'}
    <p class="small mute" id="aiGen-${c}"></p></div>`}).join('')+
  `<div class="card" style="margin-top:20px"><h3>Another exam</h3><button data-act="openExams">Load or switch exams</button></div>`};
@@ -1125,12 +1129,12 @@ RENDER.me=()=>{const v=$('#v-me');const tt=trickyTypes();const L1=level();
   <div class="col"><select id="waiP" aria-label="AI provider">${[['gemini','Google Gemini'],['claude','Anthropic Claude'],['openai','OpenAI']].map(([k,l])=>`<option value="${k}" ${(webAiCfg().p||'gemini')===k?'selected':''}>${l}</option>`).join('')}</select>
   <input id="waiK" type="password" autocomplete="off" placeholder="${webAiCfg().key?'Key saved. Paste a new one to replace it':'API key'}" aria-label="API key"><input id="waiM" placeholder="Model (blank = default)" value="${esc(webAiCfg().model||'')}" aria-label="Model">
   <div class="row"><button data-act="saveWebAI">Save AI settings</button>${webAiCfg().key?'<button class="ghost" data-act="clearWebAI">Remove key</button>':''}<span class="small mute" id="waiMsg"></span></div></div></details></div>
- <div class="card" style="margin-top:12px"><h3>Put FTCE Study on your home screen</h3><p class="small">${isIOS?'In Safari, tap Share → <b>Add to Home Screen</b>. It opens like an app, works offline, and keeps your progress on this phone.':'In your browser menu, choose <b>Install app</b> or <b>Add to Home Screen</b>. It opens like an app and works offline.'}</p>
+ <div class="card" style="margin-top:12px"><h3>Put ${APP_NAME} on your home screen</h3><p class="small">${isIOS?'In Safari, tap Share → <b>Add to Home Screen</b>. It opens like an app, works offline, and keeps your progress on this phone.':'In your browser menu, choose <b>Install app</b> or <b>Add to Home Screen</b>. It opens like an app and works offline.'}</p>
   <p class="small"><b>iPhone practice breaks:</b> in the Shortcuts app, create an Automation → App → pick Instagram, TikTok, YouTube or X → Is Opened → Run Immediately → <b>Open URLs</b> with <code>${esc(APP_URL)}#quick</code>. It opens 3 quick questions each time.</p></div>`:''}
- <div class="card" style="margin-top:12px"><h3>Doomscroll mode</h3><p class="small" style="margin:0">${helpLink('Doomscroll-Mode')}</p>${IN_APP?`<p class="small">Practice breaks inside Instagram, X, YouTube Shorts and TikTok, using the questions from the exam you're studying. They sync automatically.</p>${window.DSNative?'<button class="big" data-act="openDoomscroll">Open Doomscroll settings</button>':'<p class="small mute">Use the Doomscroll tab to turn it on.</p>'}`:`<p class="small mute">Practice breaks inside your feeds need the FTCE Study phone app. On a computer, the Doomscroll Chrome extension can import this deck.</p><button data-act="copyDeck">Copy question deck</button> <span class="small mute" id="deckMsg"></span>`}</div>
- <div class="card" style="margin-top:12px"><h3>About the content</h3><p class="small">${kbadge('official')} comes from official FTCE pages you loaded. ${kbadge('mine')} comes from your files. ${aiBadge} is written by AI. The built-in strategy coach is general test-taking advice written for this app, not FTCE material.</p></div>
+ <div class="card" style="margin-top:12px"><h3>Doomscroll mode</h3><p class="small" style="margin:0">${helpLink('Doomscroll-Mode')}</p>${IN_APP?`<p class="small">Practice breaks inside Instagram, X, YouTube Shorts and TikTok, using the questions from the exam you're studying. They sync automatically.</p>${window.DSNative?'<button class="big" data-act="openDoomscroll">Open Doomscroll settings</button>':'<p class="small mute">Use the Doomscroll tab to turn it on.</p>'}`:`<p class="small mute">Practice breaks inside your feeds need the ${APP_NAME} phone app. On a computer, the Doomscroll Chrome extension can import this deck.</p><button data-act="copyDeck">Copy question deck</button> <span class="small mute" id="deckMsg"></span>`}</div>
+ <div class="card" style="margin-top:12px"><h3>About the content</h3><p class="small">${kbadge('official')} comes from official exam pages you loaded. ${kbadge('mine')} comes from your files. ${aiBadge} is written by AI. The built-in strategy coach is general test-taking advice written for this app, not official exam material.</p></div>
  <div class="card" style="margin-top:12px"><h3>Back up progress</h3><p class="small mute">Progress and materials are saved in this browser on this device.</p><div class="row"><button data-act="copyBk">Copy progress backup</button><button class="ghost" data-act="reset">Reset everything</button></div><textarea id="bkIn" rows="2" style="margin-top:8px" placeholder="Paste a backup to restore" aria-label="Backup"></textarea><button style="margin-top:8px" data-act="restore">Restore</button><p class="small mute" id="bkMsg"></p></div>`;
- if($('#aiFree'))reportCfg().then(c=>{const el=$('#aiFree');if(!el)return;el.innerHTML=c.relay?'<b>Free beta AI is on. No key needed.</b> AI help (study guides, explanations, the AI coach, traps, AI practice) goes through the FTCE Study beta service to Google Gemini.'
+ if($('#aiFree'))reportCfg().then(c=>{const el=$('#aiFree');if(!el)return;el.innerHTML=c.relay?'<b>Free beta AI is on. No key needed.</b> AI help (study guides, explanations, the AI coach, traps, AI practice) goes through the '+APP_NAME+' beta service to Google Gemini.'
   :c.unknown?'<b>Free beta AI</b> needs an internet connection. When you\'re online, AI help works with no key.':'<b>Free beta AI isn\'t switched on yet.</b> To use AI now, add your own key below.'})};
 
 /* ================= the study runner ================= */
@@ -1177,7 +1181,7 @@ function tally(q,ok){R.answered++;S.stats.answered++;const a=S.att[q.id]||(S.att
 function drawQ(q,o={}){R.q=q;R.qo=o;R.qAns=false;R.qStart=Date.now();R.torn=null;R.hintN=0;R.walked=false;const mOn=mathOn(q,o)||!!(o.mathOpen&&q.steps&&q.steps.length);
  const strat=!o.noStrat&&(S.set.strat||o.keywords);const comp=findComp(q.ex,q.comp);const ts=qTypes(q);const tk=strat&&!o.sim?trickBadge(trickInfo(q)):'';
  const stem=stemHTML(q.q);const say=sayId(qSpeech(q));
- stage().innerHTML=`<div class="qhead">${kbadge(q.kind,q.sample?'sample question':q.pre?'FTCE-style practice':q.gen?(q.kind==='official'?'built from the guide':'built from your file'):'')}${comp?`<span class="badge">${comp.num?'Comp. '+comp.num+': ':''}${esc(comp.title.slice(0,48))}${comp.title.length>48?'…':''}</span>`:''}${S.focus.length>1?`<span class="badge">${q.ex}</span>`:''}${tk}${spkBtn(say)}${o.sim?'':'<button class="flag" data-act="report" data-ctx="q" aria-label="Report a problem with this question">⚑ Report</button>'}</div>${o.head||''}
+ stage().innerHTML=`<div class="qhead">${kbadge(q.kind,q.sample?'sample question':q.pre?'Exam-style practice':q.gen?(q.kind==='official'?'built from the guide':'built from your file'):'')}${comp?`<span class="badge">${comp.num?'Comp. '+comp.num+': ':''}${esc(comp.title.slice(0,48))}${comp.title.length>48?'…':''}</span>`:''}${S.focus.length>1?`<span class="badge">${q.ex}</span>`:''}${tk}${spkBtn(say)}${o.sim?'':'<button class="flag" data-act="report" data-ctx="q" aria-label="Report a problem with this question">⚑ Report</button>'}</div>${o.head||''}
  ${passageHTML(q,true)}${q.dir?`<p class="small mute" style="margin:6px 0 0">Directions: ${esc(q.dir)}</p>`:''}<p class="stem">${strat?hl(stem):stem}</p>${(q.img||[]).map(u=>/^https:|^data:image/.test(u)?`<img src="${esc(u)}" alt="Image from the official question" onerror="this.remove()">`:'').join('')}
  ${strat&&!o.sim?`<div class="stratbox"><div class="small"><b>Question type:</b> ${ts.map(t=>esc(t.n)).join(', ')} · <b>Try:</b> ${[...new Set(ts.flatMap(t=>t.s))].slice(0,3).map(s=>`<button class="chip" style="min-height:32px;padding:2px 10px;font-size:13px" data-act="stratInfo" data-s="${s}">${STRATS[s].n}</button>`).join(' ')}</div>
   <div class="coachrow"><button data-act="coach" data-k="figure">How would I figure this out?</button><button data-act="coach" data-k="blank">I'm blanking</button><button data-act="coach" data-k="torn">Torn between two</button></div></div>`:''}
@@ -1246,7 +1250,7 @@ STEP.mathcoach=()=>{if(R.done>=R.total){doneScreen(`${R.right} of ${R.answered} 
  const q=R.queue[R.done++],mine=qTools(q);R.mq=q;R.q=null;R.mcPicked=false;
  const rest=toolsOf(q.ex).filter(T=>!q.tools.includes(T.id)),same=shuffle(rest.filter(T=>T.comp===mine[0].comp)),other=shuffle(rest.filter(T=>T.comp!==mine[0].comp));
  R.mcOpts=shuffle([mine[0],...same.slice(0,2),...other].slice(0,4));
- stage().innerHTML=`<div class="qhead"><span class="badge b-coach">Math coach · ${R.done} of ${R.total}</span>${kbadge(q.kind,'FTCE-style practice')}${spkBtn(sayId(qSpeech(q)))}</div>
+ stage().innerHTML=`<div class="qhead"><span class="badge b-coach">Math coach · ${R.done} of ${R.total}</span>${kbadge(q.kind,'Exam-style practice')}${spkBtn(sayId(qSpeech(q)))}</div>
  <p class="small mute" style="margin-top:8px"><b>Step 1 of 2:</b> name the problem type. You don't solve it yet.</p>${passageHTML(q,true)}<p class="stem">${stemHTML(q.q)}</p>
  <ol type="A" class="small mute" style="margin:0 0 10px;padding-left:1.4em">${q.ch.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
  <p><b>Which tool fits this problem?</b></p><div class="choices">${R.mcOpts.map((T,i)=>`<div class="ch" data-i="${i}"><button class="pick" data-act="mcTool" data-i="${i}">${esc(T.n)}</button></div>`).join('')}</div><div class="fb" id="fb"></div>`};
@@ -1341,7 +1345,7 @@ function platformInfo(){const ua=navigator.userAgent;const plat=window.DSNative?
  const osv=((ua.match(/OS (\d+[_\d]*) like Mac/)||[])[1]||'').replace(/_/g,'.')||(ua.match(/Android ([\d.]+)/)||[])[1]||'';
  const br=/Edg\//.test(ua)?'Edge':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'browser';
  const where=plat==='android'?'Android app':plat==='ios'?'iPhone app':HAS_CLAUDE?'Claude artifact':STANDALONE?'web, Home Screen app':'web';
- return {plat,dev,osv,br,label:`FTCE Study · ${where} · ${dev}${osv?' '+osv:''}${plat==='web'?' · '+br:''}`}}
+ return {plat,dev,osv,br,label:`${APP_NAME} · ${where} · ${dev}${osv?' '+osv:''}${plat==='web'?' · '+br:''}`}}
 const nativeDiag=async()=>{if(!IN_APP)return null;try{return JSON.parse(window.DSNative?(window.DSNative.diag?window.DSNative.diag():'null'):await nativeCall('diag',''))}catch(e){return null}};
 function aiState(){return IN_APP?'app AI key, or free beta AI without one':HAS_CLAUDE?'Claude':webAiCfg().key?'own key: '+(webAiCfg().p||'gemini'):'free beta AI'}
 async function reportDiag(){const p=platformInfo(),nat=await nativeDiag();
@@ -1361,7 +1365,7 @@ function qBlock(q){const off=q.kind==='official',n=off?160:500,comp=findComp(q.e
   q.dir?`- **Directions:** ${cutT(q.dir,off?120:300)}`:'',
   `- **Question text:** ${cutT(q.q,n)}`,
   ...q.ch.map((c,i)=>`  - ${LET[i]}. ${cutT(c,off?90:200)}${i===q.a?' ← answer key':''}${R&&R.q===q&&R.qAns&&R.pick===i?' ← student picked':''}`)].filter(Boolean).join('\n')}
-function srcBlock(c,s){return [`- **File or page:** ${cutT(s.name,120)}${s.url?' ('+s.url+')':''} · exam ${c}`,`- **Marked as:** ${({official:'official FTCE',mine:'own material',ai:'AI'})[s.kind]||s.kind}`,`- **Read as:** ${s.n.q||0} questions, ${s.n.k||0} passages, ${s.n.c||0} cards${s.n.comps?', '+s.n.comps+' competencies':''}`].join('\n')}
+function srcBlock(c,s){return [`- **File or page:** ${cutT(s.name,120)}${s.url?' ('+s.url+')':''} · exam ${c}`,`- **Marked as:** ${({official:'official',mine:'own material',ai:'AI'})[s.kind]||s.kind}`,`- **Read as:** ${s.n.q||0} questions, ${s.n.k||0} passages, ${s.n.c||0} cards${s.n.comps?', '+s.n.comps+' competencies':''}`].join('\n')}
 
 async function reportCfg(){if(RCFG)return RCFG;if(HAS_CLAUDE)return {relay:''};
  try{const r=await fetch(REPORT_CFG+'?t='+Date.now(),{cache:'no-store'});if(r.ok){RCFG=await r.json();return RCFG}}catch(e){}
@@ -1440,7 +1444,7 @@ ACT.reportSend=async()=>{const now=Date.now();S.reportTimes=(S.reportTimes||[]).
  if(RP)renderReport()};
 document.addEventListener('change',e=>{if(e.target.name==='rpKind'&&RP){keepReportForm();RP.kind=e.target.value;renderReport()}});
 
-function reportCard(){const rs=S.reports||[];return `<div class="card" style="margin:12px 0"><h3>How to use FTCE Study</h3><p class="small mute">Step-by-step help for every part of the app, from loading the official material to Doomscroll mode.</p><div class="row"><button data-act="help">Open help</button><button data-act="tour">Take the app walkthrough</button></div></div><div class="card" style="margin:12px 0"><h3>Beta: report a problem</h3><p class="small mute">Spotted a wrong answer, something read wrong, or a bug? Tell us. Reports go straight to the app's issue list.</p><button data-act="report">Report a problem</button>
+function reportCard(){const rs=S.reports||[];return `<div class="card" style="margin:12px 0"><h3>How to use ${APP_NAME}</h3><p class="small mute">Step-by-step help for every part of the app, from loading the official material to Doomscroll mode.</p><div class="row"><button data-act="help">Open help</button><button data-act="tour">Take the app walkthrough</button></div></div><div class="card" style="margin:12px 0"><h3>Beta: report a problem</h3><p class="small mute">Spotted a wrong answer, something read wrong, or a bug? Tell us. Reports go straight to the app's issue list.</p><button data-act="report">Report a problem</button>
  ${rs.length?`<p class="small" style="margin:12px 0 4px"><b>Your reports</b></p>${rs.slice(0,8).map(r=>`<p class="small" style="margin:2px 0">${r.url?(IN_APP?`<a href="#" data-act="reportOpen" data-u="${esc(r.url)}">#${r.n}</a>`:`<a href="${esc(r.url)}" target="_blank" rel="noopener">#${r.n}</a>`):'#'+r.n} ${esc(r.title.replace(/^\[Beta\] /,''))} <span class="mute">· ${esc(r.t)}</span></p>`).join('')}`:''}</div>`}
 const reportLine=(attrs='',label='Something not right? Report a problem')=>`<p class="small" style="margin:18px 0 4px;text-align:center"><button class="ghost" data-act="report" ${attrs}>${label}</button></p>`;
 {const me=RENDER.me;RENDER.me=a=>{me(a);$('#v-me').insertAdjacentHTML('afterbegin',reportCard())}}
@@ -1450,7 +1454,7 @@ const reportLine=(attrs='',label='Something not right? Report a problem')=>`<p c
  const b=document.createElement('button');b.className='ghost';b.dataset.act='report';b.dataset.c=d.dataset.c;b.dataset.s=d.dataset.s;b.textContent='Read wrong? Report';d.before(b)})}}
 /* Android app: offer to report a crash recorded on the last run */
 function crashCheck(){try{const t=window.DSNative&&window.DSNative.lastCrash&&window.DSNative.lastCrash();if(!t)return;
- modal(`<h2>The app closed unexpectedly</h2><p>FTCE Study closed by itself last time. Sending a report helps get it fixed. It includes the technical error, not your study material.</p><div class="col"><button class="big" data-act="crashReport">Report it</button><button class="ghost" data-act="crashSkip">Not now</button></div>`);
+ modal(`<h2>The app closed unexpectedly</h2><p>${APP_NAME} closed by itself last time. Sending a report helps get it fixed. It includes the technical error, not your study material.</p><div class="col"><button class="big" data-act="crashReport">Report it</button><button class="ghost" data-act="crashSkip">Not now</button></div>`);
  window.__crash=t}catch(e){}}
 ACT.crashReport=()=>{const t=window.__crash;try{window.DSNative.clearCrash()}catch(e){}closeModal();openReport({kind:'crash',crash:t})};
 ACT.crashSkip=()=>{try{window.DSNative.clearCrash()}catch(e){}closeModal()};
@@ -1546,13 +1550,13 @@ const helpOpts={page:s=>`href="#help/${helpEsc(s)}" data-act="helpGo" data-p="${
  ext:u=>IN_APP?`href="${helpEsc(u)}" data-act="helpExt" data-u="${helpEsc(u)}"`:`href="${helpEsc(u)}" target="_blank" rel="noopener"`};
 function openHelp(slug){if(cur!=='help'){helpFrom=cur&&cur!=='run'?cur:'home';helpQuery=''}show('help',slug||'')}
 RENDER.help=slug=>{const v=$('#v-help');const pages=helpPages();const pg=slug?helpPage(slug):null;
- if(!pages.length){v.innerHTML=`<h2>Help</h2><p>Help pages are on the <a ${helpOpts.ext(HELP_WIKI)}>FTCE Study wiki</a>.</p><button class="ghost" data-act="helpBack">Back</button>`;return}
+ if(!pages.length){v.innerHTML=`<h2>Help</h2><p>Help pages are on the <a ${helpOpts.ext(HELP_WIKI)}>help wiki</a>.</p><button class="ghost" data-act="helpBack">Back</button>`;return}
  if(!pg){const q=helpQuery.trim().toLowerCase();
   const hits=q?pages.filter(p=>(p.title+' '+p.md).toLowerCase().includes(q)):[];
   const card=p=>`<button class="helpitem" data-act="helpGo" data-p="${helpEsc(p.slug)}"><b>${helpEsc(p.title)}</b>${p.lead?`<span class="small mute">${helpEsc(p.lead)}</span>`:''}</button>`;
   const snip=p=>{const t=helpPlain(p.md),k=t.toLowerCase().indexOf(q);return k<0?'':'…'+t.slice(Math.max(0,k-50),k+90)+'…'};
   v.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Help</h2><button class="ghost" data-act="helpBack">${cur==='help'&&helpFrom==='onboard'?'Back to setup':'Close'}</button></div>
-  <p class="small mute">How to use FTCE Study. The same pages are on the <a ${helpOpts.ext(HELP_WIKI)}>FTCE Study wiki</a>.</p>
+  <p class="small mute">How to use ${APP_NAME}. The same pages are on the <a ${helpOpts.ext(HELP_WIKI)}>help wiki</a>.</p>
   <input id="helpQ" type="search" placeholder="Search help" aria-label="Search help" value="${helpEsc(helpQuery)}" style="margin:6px 0 12px">
   <div id="helpList">${q?(hits.length?hits.map(p=>`<button class="helpitem" data-act="helpGo" data-p="${helpEsc(p.slug)}"><b>${helpEsc(p.title)}</b><span class="small mute">${helpEsc(snip(p))}</span></button>`).join(''):'<p class="small mute">Nothing found. Try another word.</p>')
    :(HELP.groups||[{name:'',slugs:pages.map(p=>p.slug)}]).map(g=>`${g.name?`<p class="small mute" style="margin:14px 0 6px"><b>${helpEsc(g.name)}</b></p>`:''}${g.slugs.map(helpPage).filter(Boolean).map(card).join('')}`).join('')}</div>
@@ -1581,7 +1585,7 @@ const navBtn=v=>$(`#nav button[data-v="${v}"]`);
 const cardBy=(v,re)=>[...$$('#v-'+v+' .card')].find(c=>re.test((c.innerText||'').trim().split('\n')[0]));
 const afterHead=(v,re)=>{const h=[...$$('#v-'+v+' h2,#v-'+v+' h3')].find(x=>re.test(x.textContent));return h&&h.nextElementSibling};
 const TOUR_STEPS=()=>[
- {v:'home',t:'Welcome to FTCE Study',d:'This walkthrough visits every tab and shows what each part does. Tap Next to go on, Back to go back, or Skip tour any time. Tap the speaker to turn the voice on or off.'+(TOUR.demo?' We will use GK Mathematics as the example. You will choose your own exam at the end.':'')},
+ {v:'home',t:'Welcome to '+APP_NAME,d:'This walkthrough visits every tab and shows what each part does. Tap Next to go on, Back to go back, or Skip tour any time. Tap the speaker to turn the voice on or off.'+(TOUR.demo?' We will use GK Mathematics as the example. You will choose your own exam at the end.':'')},
  {v:'home',el:()=>$('#examChip'),t:'Your exam',d:'This shows the exam you are studying. Tap it any time to switch exams or add another one.'},
  {v:'home',el:()=>$('#hStreak')&&$('#hStreak').closest('.pill'),t:'Day streak',d:'How many days in a row you have studied. A little every day keeps it going.'},
  {v:'home',el:()=>$('#helpBtn'),t:'Help',d:'Step-by-step help for every part of the app. Every help page can be read aloud.'},
@@ -1606,7 +1610,7 @@ const TOUR_STEPS=()=>[
  {v:'practice',el:()=>cardBy('practice',/mistake review/i),opt:1,t:'Mistake review',d:'Questions you miss come back here. Fix them for extra points.'},
  {v:'practice',t:'On every question',d:'Each question has Listen to hear it read, Report if something looks wrong, and the coach: How would I figure this out, I\'m blanking, and Torn between two. After you answer, you see why, the trap to avoid, and for math, a step-by-step solution.'},
  {v:'lib',el:()=>navBtn('lib'),t:'Library',d:'The Library holds the study material for each exam.'},
- {v:'lib',el:()=>{const p=$('#v-lib .prebox');return p&&p.closest('.card')},opt:1,t:'Built-in material',d:'Your exam comes with its competencies, a study guide and practice questions built in. You can also add the official FTCE pages.'},
+ {v:'lib',el:()=>{const p=$('#v-lib .prebox');return p&&p.closest('.card')},opt:1,t:'Built-in material',d:'Your exam comes with its competencies, a study guide and practice questions built in. '+(RBT_APP?'You can also add your own notes and files.':'You can also add the official FTCE pages.')},
  {v:'lib',el:()=>cardBy('lib',/add your own/i),opt:1,t:'Add your own material',d:'Add PDFs, Word files, text or saved web pages. The app sorts them by competency and makes practice from them.'},
  {v:'lib',el:()=>cardBy('lib',/AI practice/i),opt:1,t:'AI practice questions',d:'AI can write new practice questions for one competency. Anything made by AI is marked AI.'},
  {v:'me',el:()=>navBtn('me'),t:'Me',d:'Me has your progress, badges and settings.'},
@@ -1826,7 +1830,7 @@ ACT.clearWebAI=()=>{try{localStorage.removeItem('ftceAI')}catch(e){}RENDER.me()}
 ACT.openDoomscroll=()=>{try{window.DSNative.openDoomscroll()}catch(e){}};
 ACT.copyDeck=async()=>{const t=deckJSON();try{await navigator.clipboard.writeText(t);$('#deckMsg').textContent='Copied.'}catch(e){$('#bkIn').value=t;$('#deckMsg').textContent='Copy was blocked; the deck is in the box below.'}};
 ACT.copyBk=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);$('#bkMsg').textContent='Backup copied. Materials are not included; reload them from the Library.'}catch(e){$('#bkIn').value=t;$('#bkMsg').textContent='Copy was blocked; the backup is in the box above.'}};
-ACT.restore=()=>{try{const j=JSON.parse($('#bkIn').value);if(!j||!j.set)throw 0;S=Object.assign(fresh(),j);S.set=Object.assign({...SET0},S.set);S.stats=Object.assign(fresh().stats,S.stats);save();$('#bkMsg').textContent='Progress restored.';Promise.all(Object.keys(S.exams).map(loadLib)).then(()=>header())}catch(e){$('#bkMsg').textContent='That does not look like an FTCE Study backup.'}};
+ACT.restore=()=>{try{const j=JSON.parse($('#bkIn').value);if(!j||!j.set)throw 0;S=Object.assign(fresh(),j);S.set=Object.assign({...SET0},S.set);S.stats=Object.assign(fresh().stats,S.stats);save();$('#bkMsg').textContent='Progress restored.';Promise.all(Object.keys(S.exams).map(loadLib)).then(()=>header())}catch(e){$('#bkMsg').textContent='That does not look like a '+APP_NAME+' backup.'}};
 ACT.reset=async b=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to erase everything';return}for(const c of Object.keys(S.exams))await kvSet('lib:'+c,null);Object.keys(LIB).forEach(k=>delete LIB[k]);S=fresh();save();obStep=1;show('onboard')};
 
 document.addEventListener('change',e=>{const t=e.target;
@@ -1863,7 +1867,7 @@ if(ON_WEB){
    modal(`<h2>Official material loaded</h2><p>${r.got.length} official pages for ${r.targets.map(c=>esc(EX(c).n)).join(', ')}: ${L.comps.length} competencies and ${L.qs.filter(q=>q.sample).length} official sample questions.</p><button class="big" data-act="closeModal">Start studying</button>`)}catch(err){modal(`<h2>Could not load the pages</h2><p>${esc(err.message)}</p><button class="big" data-act="closeModal">OK</button>`)}});
  const add=(t,a)=>{const el=document.createElement(t);Object.entries(a).forEach(([k,v])=>el.setAttribute(k,v));document.head.appendChild(el)};
  add('link',{rel:'manifest',href:'manifest.webmanifest'});add('link',{rel:'apple-touch-icon',href:'apple-touch-icon.png'});
- add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});add('meta',{name:'mobile-web-app-capable',content:'yes'});add('meta',{name:'apple-mobile-web-app-title',content:'FTCE Study'});add('meta',{name:'theme-color',content:'#0d3b45'});
+ add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});add('meta',{name:'mobile-web-app-capable',content:'yes'});add('meta',{name:'apple-mobile-web-app-title',content:APP_NAME});add('meta',{name:'theme-color',content:'#0d3b45'});
  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
 

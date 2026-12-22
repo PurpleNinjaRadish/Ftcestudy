@@ -19,9 +19,12 @@ object Ai {
     val DEFAULT_MODEL = mapOf("gemini" to "gemini-flash-latest", "claude" to "claude-haiku-5-5", "openai" to "gpt-5.4-mini")
 
     fun prompt(title: String, subject: String, grade: String, text: String, count: Int, hasImage: Boolean): String {
-        val who = if (grade.equals("FTCE", true) || grade.isBlank())
-            "an adult preparing for the Florida Teacher Certification Exam (FTCE)"
-        else "a student in grade $grade"
+        val who = when {
+            grade.equals("RBT", true) || (grade.isBlank() && BuildConfig.FLAVOR == "rbt") ->
+                "an adult preparing for the BACB Registered Behavior Technician (RBT) exam"
+            grade.equals("FTCE", true) || grade.isBlank() -> "an adult preparing for the Florida Teacher Certification Exam (FTCE)"
+            else -> "a student in grade $grade"
+        }
         return """
             You write practice questions for $who.
             Assignment: "$title" (subject: $subject).

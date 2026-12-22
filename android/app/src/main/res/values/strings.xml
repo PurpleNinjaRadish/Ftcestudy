@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_desc">This study app checks which app is on screen. When you have spent a few minutes in Instagram, X, YouTube Shorts or TikTok, it covers the app with 1 to 3 FTCE practice questions. It reads only the app name and, for YouTube, whether the Shorts player is open. Nothing leaves your phone.</string>
+    <string name="a11y_desc">This study app checks which app is on screen. When you have spent a few minutes in Instagram, X, YouTube Shorts or TikTok, it covers the app with 1 to 3 practice questions from the exam you are studying. It reads only the app name and, for YouTube, whether the Shorts player is open. Nothing leaves your phone.</string>
 </resources>
