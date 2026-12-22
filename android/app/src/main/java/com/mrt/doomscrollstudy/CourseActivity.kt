@@ -363,6 +363,130 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
 
     private fun refreshPipParams() { if (canPip()) pipParams()?.let { try { setPictureInPictureParams(it) } catch (_: Exception) {} } }
 
+    /* ---------- Save handouts: the course's own Downloads files, saved with the student's own sign-in to the
+       app's private storage ("course-inbox"); the study app adds them to the RBT Library on this phone.
+       Nothing leaves the phone and nothing is added to the app itself. ---------- */
+    private lateinit var status: TextView
+    private val CRAWL_PAGE_JS = """
+(function(){var out=[],seen={};
+  var mod=(document.querySelector('h5,h1')||{}).innerText||document.title;
+  document.querySelectorAll('a[href*="/courses/downloads/"]').forEach(function(a){var u=new URL(a.getAttribute('href'),location.href).href;
+    if(seen[u])return;seen[u]=1;out.push({module:(mod||'').trim().slice(0,90),name:(a.innerText||a.textContent||'').trim().slice(0,90),url:u})});
+  window.rbtCrawl={state:'done',done:1,total:1,found:out,log:out.length+' handout(s) on this page'};return out.length})();"""
+    private val CRAWL_ALL_JS = """
+(function(){
+  if(window.rbtCrawl&&window.rbtCrawl.state==='run')return 'busy';
+  var C=window.rbtCrawl={state:'run',done:0,total:0,found:[],log:'Finding modules…'};
+  var m=location.pathname.match(/^\/products\/[^\/]+/);
+  if(!m){C.state='error';C.log='Open the course first (any module or lesson page).';return 'no course'}
+  var prod=m[0];
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+  async function get(u){var r=await fetch(u,{credentials:'include'});if(!r.ok)throw new Error(r.status+' on '+u);
+    return new DOMParser().parseFromString(await r.text(),'text/html')}
+  (async function(){try{
+    var mods=[],seenM={};
+    for(var p=1;p<=60;p++){var d=await get(prod+'/categories?page='+p),added=0;
+      d.querySelectorAll('a[href*="/categories/"]').forEach(function(a){var h=a.getAttribute('href')||'';if(/\/posts\//.test(h))return;
+        var mm=h.match(/\/categories\/(\d+)/);if(!mm||seenM[mm[1]])return;seenM[mm[1]]=1;added++;mods.push(new URL(h,location.href).href)});
+      C.log='Found '+mods.length+' modules…';if(!added)break;await sleep(200)}
+    C.total=mods.length;var seenP={},seenD={};
+    for(var i=0;i<mods.length;i++){
+      var md=await get(mods[i]);
+      var heads=[].slice.call(md.querySelectorAll('h1,h2,h3,h4,h5'));
+      var h=heads.find(function(x){return /^\s*\d+\.\d+/.test(x.textContent)})||heads[0];
+      var title=h?h.textContent.trim().replace(/\s+/g,' ').slice(0,90):'';
+      var posts=[];md.querySelectorAll('a[href*="/posts/"]').forEach(function(a){var u=new URL(a.getAttribute('href'),location.href).href.split('?')[0];
+        if(!seenP[u]){seenP[u]=1;posts.push(u)}});
+      for(var j=0;j<posts.length;j++){
+        var pd=await get(posts[j]);
+        pd.querySelectorAll('a[href*="/courses/downloads/"]').forEach(function(a){var u=new URL(a.getAttribute('href'),location.href).href;
+          if(seenD[u])return;seenD[u]=1;C.found.push({module:title,name:(a.textContent||'').trim().replace(/\s+/g,' ').slice(0,90),url:u})});
+        await sleep(150)}
+      C.done=i+1;C.log='Module '+(i+1)+' of '+mods.length+' · '+C.found.length+' handouts found';await sleep(150)}
+    C.state='done';C.log=C.found.length+' handouts found in '+mods.length+' modules'
+  }catch(e){C.state='error';C.log='Stopped: '+e.message}})();
+  return 'started';
+})();"""
+    private val CRAWL_STATUS_JS = "(function(){var C=window.rbtCrawl;return C?JSON.stringify({state:C.state,log:C.log,n:C.found.length}):'null'})();"
+    private val CRAWL_RESULT_JS = "(function(){var C=window.rbtCrawl;return C?JSON.stringify(C.found):'[]'})();"
+
+    private fun say(t: String) { runOnUiThread { status.text = t; status.visibility = View.VISIBLE } }
+
+    private fun saveHandouts() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Save handouts to study")
+            .setMessage("Downloads the course's handouts with your sign-in and adds them to the RBT Library in the study app, on this phone only.\n\nWhole course looks through every module, which takes a few minutes. Keep this screen open.")
+            .setPositiveButton("Whole course") { _, _ -> crawl(CRAWL_ALL_JS) }
+            .setNeutralButton("This page") { _, _ -> crawl(CRAWL_PAGE_JS) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun crawl(js: String) {
+        if (!isCourseUrl(web.url)) { say("Open the course first, then tap Save handouts."); return }
+        say("Looking for handouts…")
+        web.evaluateJavascript(js) { r -> plog("crawl $r") }
+        val poll = object : Runnable { override fun run() {
+            web.evaluateJavascript(CRAWL_STATUS_JS) { raw ->
+                val o = try { org.json.JSONObject(org.json.JSONTokener(raw).nextValue() as String) } catch (_: Exception) { null }
+                if (o == null) { web.postDelayed(this, 1000); return@evaluateJavascript }
+                say(o.optString("log"))
+                when (o.optString("state")) {
+                    "run" -> web.postDelayed(this, 1000)
+                    "done" -> web.evaluateJavascript(CRAWL_RESULT_JS) { r2 ->
+                        val arr = try { org.json.JSONArray(org.json.JSONTokener(r2).nextValue() as String) } catch (_: Exception) { org.json.JSONArray() }
+                        downloadAll(arr)
+                    }
+                    else -> {}
+                }
+            }
+        } }
+        web.postDelayed(poll, 800)
+    }
+
+    private fun safeName(t: String) = t.replace(Regex("[^A-Za-z0-9 ._()-]+"), " ").replace(Regex("\\s+"), " ").trim().take(80)
+
+    private fun downloadAll(items: org.json.JSONArray) {
+        if (items.length() == 0) { say("No handouts found."); return }
+        val inbox = java.io.File(filesDir, "course-inbox").apply { mkdirs() }
+        val done = prefs.getStringSet("savedHandouts", emptySet())!!.toMutableSet()
+        val ua = web.settings.userAgentString
+        Thread {
+            var saved = 0; var skipped = 0; var failed = 0
+            for (k in 0 until items.length()) {
+                val it = items.getJSONObject(k); val url = it.optString("url")
+                if (url in done || !isCourseUrl(url)) { skipped++; continue }
+                say("Saving ${k + 1} of ${items.length()}: ${it.optString("name")}")
+                try {
+                    var u = java.net.URL(url); var conn: java.net.HttpURLConnection; var hops = 0
+                    while (true) {   // follow redirects by hand; the sign-in cookie goes only to the course site
+                        conn = (u.openConnection() as java.net.HttpURLConnection).apply {
+                            instanceFollowRedirects = false; connectTimeout = 20000; readTimeout = 60000
+                            setRequestProperty("User-Agent", ua)
+                            if (isCourseUrl(u.toString())) CookieManager.getInstance().getCookie(u.toString())?.let { c -> setRequestProperty("Cookie", c) }
+                        }
+                        val code = conn.responseCode
+                        if (code in 300..399 && hops++ < 6) { u = java.net.URL(u, conn.getHeaderField("Location")); conn.disconnect(); continue }
+                        if (code != 200) throw Exception("HTTP $code")
+                        break
+                    }
+                    val type = conn.contentType ?: ""
+                    var fname = Regex("filename\\*?=(?:UTF-8'')?\"?([^\";]+)").find(conn.getHeaderField("Content-Disposition") ?: "")?.groupValues?.get(1)
+                        ?.let { java.net.URLDecoder.decode(it, "UTF-8") } ?: it.optString("name").ifBlank { "handout" }
+                    if (!fname.contains('.')) fname += when { "pdf" in type -> ".pdf"; "word" in type || "officedocument" in type -> ".docx"; else -> ".pdf" }
+                    if ("text/html" in type) throw Exception("got a web page (signed out?)")
+                    val mod = it.optString("module").substringBefore(" ").takeIf { m -> Regex("^\\d+\\.\\d+").containsMatchIn(m) } ?: ""
+                    val out = java.io.File(inbox, safeName(listOf(mod, fname).filter { s -> s.isNotBlank() }.joinToString(" ")))
+                    conn.inputStream.use { ins -> out.outputStream().use { os -> ins.copyTo(os) } }
+                    conn.disconnect()
+                    done.add(url); prefs.edit().putStringSet("savedHandouts", HashSet(done)).apply(); saved++
+                } catch (e: Exception) { failed++; plog("handout failed: ${it.optString("name")} ${e.message}") }
+                Thread.sleep(300)
+            }
+            say("Saved $saved new handout${if (saved == 1) "" else "s"}" + (if (skipped > 0) ", $skipped already saved" else "") +
+                (if (failed > 0) ", $failed couldn't be saved" else "") + ". Close the course to add them to the RBT Library.")
+        }.start()
+    }
+
     private val popLog = ArrayList<String>()
     private val blocked = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
@@ -644,6 +768,12 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
             setBackgroundColor(Ui.BG)
             addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this@CourseActivity, 4)))
+            status = TextView(this@CourseActivity).apply {
+                textSize = 13f; setTextColor(Ui.INK); visibility = View.GONE
+                setPadding(Ui.dp(this@CourseActivity, 12), Ui.dp(this@CourseActivity, 4), Ui.dp(this@CourseActivity, 12), Ui.dp(this@CourseActivity, 6))
+                setOnClickListener { visibility = View.GONE }
+            }
+            addView(status, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         overlay = videoOverlay()
@@ -732,6 +862,7 @@ window.rbtPlayerBox=function(v){var b=rbtFsBtn(v);if(!b)return v;for(var a=v.par
             nextBtn,
             popBtn,
             lockBtn,
+            tb("📥 Save handouts", "Save the course's handouts to the RBT Library in the study app") { saveHandouts() },
             tb("🩺 Check page", "Make a report of what this page is doing, to send for fixing") { checkPage() },
             modeBtn,
             tb("A−", "Smaller text") { zoom(-10) },

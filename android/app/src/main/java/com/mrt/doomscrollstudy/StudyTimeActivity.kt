@@ -100,6 +100,19 @@ class StudyTimeActivity : Activity() {
         @JavascriptInterface
         fun doomscrollOn(): Boolean = store.blockerOn
 
+        /** Course handouts saved by the course browser, waiting to be added to the Library. */
+        private fun inbox() = java.io.File(filesDir, "course-inbox")
+        private fun inboxFile(name: String): java.io.File? {
+            if (name.contains('/') || name.contains("..")) return null
+            return java.io.File(inbox(), name).takeIf { it.isFile }
+        }
+        @JavascriptInterface
+        fun inboxList(): String = org.json.JSONArray((inbox().listFiles()?.filter { it.isFile }?.map { it.name }?.sorted() ?: emptyList())).toString()
+        @JavascriptInterface
+        fun inboxRead(name: String): String = inboxFile(name)?.let { android.util.Base64.encodeToString(it.readBytes(), android.util.Base64.NO_WRAP) } ?: ""
+        @JavascriptInterface
+        fun inboxDone(name: String) { inboxFile(name)?.delete() }
+
         /** Which app this is: "ftce", "family" or "rbt" (the RBT Study test app). */
         @JavascriptInterface
         fun flavor(): String = BuildConfig.FLAVOR

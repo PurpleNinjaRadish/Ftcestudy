@@ -1101,7 +1101,7 @@ async function addFiles(files){const c=addFor;const msg=t=>{const e=$('#lib-'+c)
  for(const f of files){try{msg('Reading '+f.name+'…');const r=await readFile(f,msg);let src;
   if(/\.json$/i.test(f.name)){let j=null;try{j=JSON.parse(r.text||'')}catch(x){}if(j&&j.type==='ftce-bundle'&&Array.isArray(j.pages)){const res=await importOfficialPages(j.pages,msg);n++;msg(`Loaded ${res.got.length} official FTCE pages from ${f.name}.`);continue}}
   if(/\.(csv|json)$/i.test(f.name)){const qs=bankFrom(r.text||'',f.name);if(qs.length){src=await ingestBank(c,f.name,qs)}}
-  if(!src)src=await ingest(c,{name:f.name,...r,kind:addKind||undefined});n++;if(src.kind==='official'){S.hadOfficial=1;if(LIB[c].refresh){delete LIB[c].refresh;await saveLib(c)}}msg(`Added ${f.name}: ${src.n.q} questions, ${src.n.k} passages${src.n.comps?`, ${src.n.comps} competencies`:''}.`)}
+  if(!src)src=await ingest(c,{name:f.name,...r,kind:addKind||undefined});n++;if(src.kind==='official'){S.hadOfficial=1;if(LIB[c].refresh){delete LIB[c].refresh;await saveLib(c)}}msg(`Added ${f.name}: ${src.n.q} questions, ${src.n.k} passages${src.n.comps?`, ${src.n.comps} ${vc(c).us}`:''}.`)}
   catch(err){msg(err.message||('Could not read '+f.name))}}
  save();checkAch();if(cur==='onboard')RENDER.onboard();else if(cur==='lib'){const keep=$('#lib-'+c)?.textContent;RENDER.lib();const e=$('#lib-'+c);if(e)e.textContent=keep}}
 function bankFrom(t,name){try{if(name.toLowerCase().endsWith('.json')){const j=JSON.parse(t);const a=Array.isArray(j)?j:j.questions;return (a||[]).map(x=>({q:String(x.q||x.question||''),ch:(x.choices||[]).map(String),a:+(x.answer??x.ans??0),exp:String(x.explanation||x.exp||'')})).filter(q=>q.q&&q.ch.length>=2&&q.a>=0&&q.a<q.ch.length)}
@@ -1896,7 +1896,28 @@ function rbtCard(c){const e=EX(c),L=LIB[c]||emptyLib(c),R4=rbt40();const n=RBT40
  <div class="row">${canCourse()?`<button class="big" data-act="openCourse">Open the 40-hour course</button>`:`<a class="btn big" href="${RBT_COURSE}" target="_blank" rel="noopener">Open the 40-hour course</a>`}</div>
  <p class="small" style="margin:12px 0 6px"><b>My checklist</b> · ${n} of ${RBT40.length} sections done${days?` · day ${days} since you started (the BACB requires at least 5 days and no more than 180)`:''}</p>
  <div class="list">${RBT40.map(([k,t,h])=>`<div class="exam"><div><div class="nm">${k}. ${esc(t)}</div><div class="meta">at least ${h} hour${h>1?'s':''}</div></div><button class="${R4.done[k]?'chip on':'chip'}" data-act="rbt40" data-k="${k}" aria-pressed="${!!R4.done[k]}">${R4.done[k]?'Done ✓':'Mark done'}</button></div>`).join('')}</div>
- <p class="small mute" style="margin:8px 0 0">Plus 2 flex hours, 40 in all. This checklist is only for you; it doesn't count as training.</p></div>`}
+ ${inboxNames().length?`<p class="small" style="margin:10px 0 0"><b>${inboxNames().length} course handout(s) saved</b> and waiting. <button class="ghost" data-act="importInbox">Add them now</button></p>`:''}
+ <p class="small mute" style="margin:8px 0 0">${canCourse()?'In the course, tap <b>📥 Save handouts</b> to add the lessons\' handouts to this Library. ':''}Plus 2 flex hours, 40 in all. This checklist is only for you; it doesn't count as training.</p></div>`}
+/* Course handouts the course browser saved (with the student's own sign-in) are added to the RBT Library here,
+   through the same reading and sorting as "Add files". They stay on this phone. */
+const inboxNames=()=>{try{return window.DSNative&&typeof DSNative.inboxList==='function'?JSON.parse(DSNative.inboxList()):[]}catch(e){return []}};
+let inboxBusy=false;
+async function importInbox(){
+ if(inboxBusy||!RBT_ON)return 0;const names=inboxNames();if(!names.length)return 0;inboxBusy=true;
+ const c='RBT';if(!S.focus.includes(c)&&!S.exams[c]){inboxBusy=false;return 0}
+ addFor=c;addKind='';let n=0;toast(`Adding ${names.length} course handout${names.length>1?'s':''} to the RBT Library…`);
+ try{for(const name of names){
+  const b64=DSNative.inboxRead(name);if(!b64){DSNative.inboxDone(name);continue}
+  const bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  const type=/\.pdf$/i.test(name)?'application/pdf':/\.docx$/i.test(name)?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':/\.txt$/i.test(name)?'text/plain':'application/octet-stream';
+  try{await addFiles([new File([u8],name,{type})]);n++}catch(e){}
+  DSNative.inboxDone(name)}}
+ finally{inboxBusy=false}
+ if(n){toast(`Added ${n} course handout${n>1?'s':''} to the RBT Library.`);try{RENDER[cur]()}catch(e){}}
+ return n}
+ACT.importInbox=()=>importInbox();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(importInbox,800)});
+setTimeout(importInbox,2500);
 ACT.openCourse=()=>{try{DSNative.openCourse(RBT_COURSE)}catch(e){open(RBT_COURSE,'_blank','noopener')}};
 ACT.rbt40=b=>{const R4=rbt40(),k=b.dataset.k;R4.done[k]=!R4.done[k];if(!R4.start&&R4.done[k])R4.start=dkey();save();RENDER[cur]()};
 ACT.rbtSwitch=()=>{try{if(RBT_ON){localStorage.removeItem('rbt:on');S.focus=S.focus.filter(c=>c!=='RBT');save()}else localStorage.setItem('rbt:on','1')}catch(e){}location.reload()};
